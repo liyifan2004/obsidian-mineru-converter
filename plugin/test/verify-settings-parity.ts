@@ -1,33 +1,10 @@
 /**
- * verify-settings-parity.ts —— 两条渲染路径的**内容**对等守卫。
+ * verify-settings-parity.ts —— 设置页（声明式，1.13+ 唯一路径）的内容守卫。
  *
- * ## 这个文件在防什么
- *
- * mineru 的设置页有两条渲染路径：
- *   - 声明式（Obsidian 1.13+）：`getSettingDefinitions()` + 每项的 `render` 回调；
- *   - 命令式（1.5–1.12，插件的 minAppVersion）：`display()` 里手写的 `new Setting(...)`。
- *
- * Obsidian 1.13+ 一旦发现 `getSettingDefinitions()` 返回非空数组，
- * 就**完全不再调用 `display()`** —— 1.13+ 的用户看到的只有声明式那一份。
- *
- * 两条路径表达同一组设置，但代码是两处。它们漂移过，而且漂移的是**内容**：
- *
- * 反证（2026-11-20 实测）：把 `src/settings.ts` 声明式路径里
- * `render: (setting) => this.addTokenControls(setting)` 整段删掉 ——
- * Token 行就没有「测试连接」按钮了 —— mineru 原来的 4 个验证脚本
- * **全部通过**。因为「按钮在不在」这件事对当时的断言是隐形的。
- *
- * 同 fleet 的 JEV / folio / adaptive-workspace / media-speed-enhancer
- * 都因此出过一次真实缺陷（声明式路径缺控件、缺说明段落、分组标题被清掉）。
- * mineru 目前两条路径是**对齐**的（2026-11-20 在真实 Obsidian 1.15.1 里
- * 逐项比对过：8 行、名称 / 描述 / 控件类型全同）—— 但**没有守卫**，
- * 下一次改设置项时就会漂移。
- *
- * ## 断言的对象
- *
- * 必须是**用户能感知的东西**（行名、描述、控件），不是「某个中间结构的记录」。
- * 所以这里用 mock 的 `collectVisibleContent()` / `collectVisibleContentWithClass()`
- * 跨容器边界收集文字与控件，而不是读 `Setting` 桩的字段。
+ * 设置页只用声明式 `getSettingDefinitions()`（minAppVersion 1.13.0）。
+ * 旧的命令式 display() 路径已删除，所以这里直接渲染声明式定义，并断言
+ * 用户能感知的内容（行名、行描述、控件、按钮图标与 aria 状态），中文与
+ * 英文两份 locale 都跑一遍，防止只改中文漏英文。
  *
  * Run: esbuild-bundle to ESM, then `node` it.
  */
@@ -36,11 +13,11 @@ import {
 	Setting,
 	__createdControls,
 	__createdSettings,
-	__setApiVersion,
+	__setLanguage,
 	collectControls,
 	collectVisibleContent,
-	collectVisibleContentWithClass,
 	createContainerEl,
+	type RecordedControl,
 } from './mocks/obsidian';
 
 let failures = 0;
@@ -69,10 +46,10 @@ function makePlugin(): CountingPlugin {
 	return plugin as unknown as CountingPlugin;
 }
 
-function makeTab(plugin: CountingPlugin = makePlugin()): MinerUConverterSettingTab {
+function makeTab(): MinerUConverterSettingTab {
 	const tab = new MinerUConverterSettingTab(
 		{} as unknown as ConstructorParameters<typeof MinerUConverterSettingTab>[0],
-		plugin as unknown as ConstructorParameters<typeof MinerUConverterSettingTab>[1],
+		makePlugin() as unknown as ConstructorParameters<typeof MinerUConverterSettingTab>[1],
 	);
 	tab.containerEl = createContainerEl();
 	return tab;
@@ -82,7 +59,7 @@ interface DefinitionItem {
 	name?: string;
 	desc?: string;
 	control?: { key?: string; type?: string; options?: Record<string, string> };
-	render?: (setting: unknown) => void;
+	render?: (setting: Setting) => void;
 }
 interface DefinitionGroup {
 	type?: string;
@@ -90,43 +67,28 @@ interface DefinitionGroup {
 	items?: DefinitionItem[];
 }
 
-interface Row {
+interface RenderedRow {
 	name: string;
 	desc: string;
 	content: string[];
 	controls: string[];
+	host: Setting;
 }
 
-/**
- * 声明式路径：跑每一项的 render，把它们产出的可见内容收起来。
- *
- * 分组标题（`group.heading`）由 Obsidian 自己渲染成 `<h3>`，
- * 不在 Setting 行里 —— 所以这里**不收**它，标题单独比。
- */
-function declarativeRows(): Row[] {
+function renderRows(): { headings: string[]; rows: RenderedRow[] } {
+	__createdSettings.length = 0;
+	__createdControls.length = 0;
 	const tab = makeTab();
 	const defs = tab.getSettingDefinitions() as unknown as DefinitionGroup[];
-	const rows: Row[] = [];
+	const rows: RenderedRow[] = [];
 
 	for (const group of defs) {
 		for (const item of group.items ?? []) {
-			// 用 mock 的 Setting 桩当宿主 —— 它自带 controlEl / setName / setDesc，
-			// 正是 render 回调需要的形状。
 			const host = new Setting(createContainerEl());
-			// 真实 Obsidian 会用定义里的 name / desc 填好这一行，
-			// 然后才调 render（或挂 control 控件）。
 			if (item.name) host.setName(item.name);
 			if (item.desc) host.setDesc(item.desc);
-			if (item.render) {
-				item.render(host);
-			}
-			// 声明式控件由**框架**渲染 —— 插件只声明 { key, type, options }。
-			// 桩按同样规格画出来，两条路径才能比对。
-			if (item.control) {
-				host.renderDeclarativeControl(item.control);
-			}
-			// 信息列（行名 + 行描述）与控制列（正文）都要收 ——
-			// 用户看到的是整行，不是其中一半。
+			if (item.render) item.render(host);
+			if (item.control) host.renderDeclarativeControl(item.control);
 			rows.push({
 				name: item.name ?? '',
 				desc: item.desc ?? '',
@@ -135,219 +97,178 @@ function declarativeRows(): Row[] {
 					...collectVisibleContent(host.controlEl),
 				],
 				controls: collectControls(host.controlEl),
+				host,
 			});
 		}
 	}
-	return rows;
+	const headings = defs.map((d) => d.heading ?? '').filter((h) => h !== '');
+	return { headings, rows };
 }
 
-/** 命令式路径：跑真实的 display()，拿到渲染后的容器。 */
-function imperativeContainer(): HTMLElement {
-	__setApiVersion('1.12.3');
-	__createdSettings.length = 0;
+function controlsOfLanguage(lang: 'zh-cn' | 'en'): {
+	rows: RenderedRow[];
+	controls: RecordedControl[];
+	headings: string[];
+	tokenRow: RenderedRow;
+} {
+	__setLanguage(lang);
 	__createdControls.length = 0;
-	const tab = makeTab();
-	try {
-		tab.display();
-	} finally {
-		__setApiVersion('1.13.0');
+	const { headings, rows } = renderRows();
+	const controls = [...__createdControls];
+	const tokenRow = rows[1]!;
+	return { rows, controls, headings, tokenRow };
+}
+
+const EXPECTED = {
+	'zh-cn': {
+		heading: '文档转换',
+		names: [
+			'使用说明',
+			'API Token',
+			'模型版本',
+			'文档语言',
+			'识别公式',
+			'识别表格',
+			'自动拆分超大 PDF（超过 200 页）',
+		],
+		showToken: '显示 Token',
+		hideToken: '隐藏 Token',
+		testConnection: '测试连接',
+		hintMarker: '打开 Markdown',
+		tokenDescMarker: '明文',
+	},
+	en: {
+		heading: 'Conversion',
+		names: [
+			'How to use',
+			'API token',
+			'Model version',
+			'Document language',
+			'Recognize formulas',
+			'Recognize tables',
+			'Auto-split oversized PDFs (over 200 pages)',
+		],
+		showToken: 'Show token',
+		hideToken: 'Hide token',
+		testConnection: 'Test connection',
+		hintMarker: 'Open Markdown',
+		tokenDescMarker: 'plain text',
+	},
+} as const;
+
+for (const lang of ['zh-cn', 'en'] as const) {
+	const expected = EXPECTED[lang];
+	const { rows, controls, headings, tokenRow } = controlsOfLanguage(lang);
+
+	check(`${lang}: 只有一个分组标题`, headings.length === 1, `got ${JSON.stringify(headings)}`);
+	check(`${lang}: 分组标题正确`, headings[0] === expected.heading, `got ${headings[0]}`);
+	check(
+		`${lang}: 7 行设置齐全`,
+		rows.length === 7,
+		`got ${rows.length}`,
+	);
+	check(
+		`${lang}: 行名与 locale 一致`,
+		JSON.stringify(rows.map((r) => r.name)) === JSON.stringify(expected.names),
+		`got ${JSON.stringify(rows.map((r) => r.name))}`,
+	);
+	check(
+		`${lang}: 每行都有描述`,
+		rows.every((r) => r.desc.trim().length > 0),
+	);
+
+	// --- 使用说明：换行类 + 文案与实现一致 ---
+	const hintRow = rows[0]!;
+	check(
+		`${lang}: 使用说明加了 mineru-howto 类（保留换行）`,
+		hintRow.host.descEl.hasClass('mineru-howto'),
+	);
+	check(
+		`${lang}: 使用说明含 4 条编号步骤`,
+		hintRow.desc.split('\n').length === 4,
+		`got ${hintRow.desc.split('\n').length}`,
+	);
+	check(
+		`${lang}: 使用说明提到打开结果按钮`,
+		hintRow.desc.includes(expected.hintMarker),
+		hintRow.desc,
+	);
+	check(
+		`${lang}: 使用说明不再承诺「会询问是否打开」`,
+		!hintRow.desc.includes(lang === 'en' ? 'asked' : '询问'),
+		hintRow.desc,
+	);
+
+	// --- Token 行：输入框 + 眼睛按钮 + 测试连接按钮 ---
+	check(
+		`${lang}: Token 行有输入框`,
+		tokenRow.controls.some((c) => c.startsWith('input|')),
+		`got ${JSON.stringify(tokenRow.controls)}`,
+	);
+	check(
+		`${lang}: Token 行有「测试连接」按钮`,
+		tokenRow.controls.some((c) => c.startsWith('button|') && c.includes(expected.testConnection)),
+		`got ${JSON.stringify(tokenRow.controls)}`,
+	);
+	check(
+		`${lang}: Token 描述说明明文存储位置`,
+		tokenRow.desc.includes(expected.tokenDescMarker),
+		tokenRow.desc,
+	);
+
+	const eye = controls.find((c) => c.kind === 'button' && c.icon === 'eye');
+	check(`${lang}: 有 Token 显示 / 隐藏按钮`, eye !== undefined);
+	if (eye) {
+		const input = controls.find((c) => c.kind === 'text')?.input;
+		check(`${lang}: Token 输入框默认是 password`, input?.type === 'password');
+		check(
+			`${lang}: 眼睛按钮初始 aria-pressed=false`,
+			eye.attrs?.['aria-pressed'] === 'false',
+			`got ${JSON.stringify(eye.attrs)}`,
+		);
+		check(`${lang}: 眼睛按钮初始 tooltip 是显示`, eye.tooltip === expected.showToken);
+
+		// 点一次：明文 + aria-pressed=true + 图标/文案切换
+		eye.click?.();
+		check(`${lang}: 点眼睛后输入框变为 text`, input?.type === 'text');
+		check(
+			`${lang}: 点眼睛后 aria-pressed=true`,
+			eye.attrs?.['aria-pressed'] === 'true',
+			`got ${JSON.stringify(eye.attrs)}`,
+		);
+		check(`${lang}: 点眼睛后图标变 eye-off`, eye.icon === 'eye-off');
+		check(`${lang}: 点眼睛后 tooltip 变隐藏`, eye.tooltip === expected.hideToken);
+
+		// 再点一次：恢复隐藏
+		eye.click?.();
+		check(`${lang}: 再点一次恢复 password`, input?.type === 'password');
+		check(
+			`${lang}: 再点一次 aria-pressed=false`,
+			eye.attrs?.['aria-pressed'] === 'false',
+			`got ${JSON.stringify(eye.attrs)}`,
+		);
+		check(`${lang}: 再点一次图标变回 eye`, eye.icon === 'eye');
 	}
-	return tab.containerEl;
+
+	// --- 下拉框与开关 ---
+	const dropdowns = controls.filter((c) => c.kind === 'dropdown');
+	check(`${lang}: 两个下拉框`, dropdowns.length === 2, `got ${dropdowns.length}`);
+	check(
+		`${lang}: 模型下拉框 3 个选项`,
+		dropdowns.some((c) => c.options.length === 3),
+		`got ${JSON.stringify(dropdowns.map((c) => c.options))}`,
+	);
+	check(
+		`${lang}: 语言下拉框 7 个选项`,
+		dropdowns.some((c) => c.options.length === 7),
+		`got ${JSON.stringify(dropdowns.map((c) => c.options))}`,
+	);
+	const toggles = controls.filter((c) => c.kind === 'toggle');
+	check(`${lang}: 三个开关`, toggles.length === 3, `got ${toggles.length}`);
 }
 
-/** 命令式路径的行：按 Setting 桩的记录还原成与声明式同构的形状。 */
-function imperativeRows(): Row[] {
-	const container = imperativeContainer();
-	return __createdSettings
-		.filter((s) => !s.heading)
-		.map((s) => ({
-			name: s.name ?? '',
-			desc: s.desc ?? '',
-			content: [
-				...collectVisibleContent(s.infoEl),
-				...collectVisibleContent(s.controlEl),
-			],
-			controls: collectControls(s.controlEl),
-		}));
-}
-
-/** 两条路径的分组标题。 */
-function declarativeHeadings(): string[] {
-	const defs = makeTab().getSettingDefinitions() as unknown as DefinitionGroup[];
-	return defs.map((d) => d.heading ?? '').filter((h) => h !== '');
-}
-
-function imperativeHeadings(): string[] {
-	imperativeContainer();
-	return __createdSettings
-		.filter((s) => s.heading)
-		.map((s) => s.name ?? '')
-		.filter((n) => n !== '');
-}
-
-// --- 1. 分组标题一致 ---
-
-check(
-	'两条路径的分组标题一致',
-	JSON.stringify(declarativeHeadings().sort()) ===
-		JSON.stringify(imperativeHeadings().sort()),
-	`decl=${JSON.stringify(declarativeHeadings())} imp=${JSON.stringify(imperativeHeadings())}`,
-);
-
-// --- 2. 行数与行名一致 ---
-
-const declRows = declarativeRows();
-const impRows = imperativeRows();
-
-check(
-	'声明式路径产出了行',
-	declRows.length > 0,
-	`got ${declRows.length}`,
-);
-check(
-	'两条路径的行数一致',
-	declRows.length === impRows.length,
-	`decl=${declRows.length} imp=${impRows.length}`,
-);
-
-const declNames = declRows.map((r) => r.name);
-const impNames = impRows.map((r) => r.name);
-check(
-	'两条路径的行名逐项一致',
-	JSON.stringify(declNames) === JSON.stringify(impNames),
-	`decl=${JSON.stringify(declNames)} imp=${JSON.stringify(impNames)}`,
-);
-
-// --- 3. 描述一致 ---
-
-const declDescs = declRows.map((r) => r.desc);
-const impDescs = impRows.map((r) => r.desc);
-check(
-	'两条路径的行描述逐项一致',
-	JSON.stringify(declDescs) === JSON.stringify(impDescs),
-	`decl=${JSON.stringify(declDescs)} imp=${JSON.stringify(impDescs)}`,
-);
-
-// --- 4. 可见内容一致（跨容器边界） ---
-
-const declContent = declRows.flatMap((r) => r.content).sort();
-const impContent = impRows.flatMap((r) => r.content).sort();
-check(
-	'两条路径的可见内容完全相同',
-	JSON.stringify(declContent) === JSON.stringify(impContent),
-	`\n     decl=${JSON.stringify(declContent)}\n     imp =${JSON.stringify(impContent)}`,
-);
-
-// --- 5. 控件一致（带类名与选项） ---
-
-const declControls = declRows.flatMap((r) => r.controls).sort();
-const impControls = impRows.flatMap((r) => r.controls).sort();
-check(
-	'两条路径的控件集合一致',
-	JSON.stringify(declControls) === JSON.stringify(impControls),
-	`\n     decl=${JSON.stringify(declControls)}\n     imp =${JSON.stringify(impControls)}`,
-);
-
-// --- 6. 关键控件必须存在（这是反证要抓的东西） ---
-
-/** 某一行的控件（按行名定位）。 */
-function controlsOf(rows: Row[], rowName: string): string[] {
-	const row = rows.find((r) => r.name === rowName);
-	return row ? row.controls : [];
-}
-
-// Token 行的「测试连接」按钮：两条路径都必须有。
-// 注意要按**控件**找，不能按文字找 —— 「测试连接」也出现在使用说明里。
-const declTokenCtrls = controlsOf(declRows, 'API Token');
-const impTokenCtrls = controlsOf(impRows, 'API Token');
-check(
-	'声明式路径的 Token 行有输入框',
-	declTokenCtrls.some((c) => c.startsWith('input|')),
-	`got ${JSON.stringify(declTokenCtrls)}`,
-);
-check(
-	'命令式路径的 Token 行有输入框',
-	impTokenCtrls.some((c) => c.startsWith('input|')),
-	`got ${JSON.stringify(impTokenCtrls)}`,
-);
-check(
-	'声明式路径的 Token 行有「测试连接」按钮',
-	declTokenCtrls.some((c) => c.startsWith('button|') && c.includes('测试连接')),
-	`got ${JSON.stringify(declTokenCtrls)}`,
-);
-check(
-	'命令式路径的 Token 行有「测试连接」按钮',
-	impTokenCtrls.some((c) => c.startsWith('button|') && c.includes('测试连接')),
-	`got ${JSON.stringify(impTokenCtrls)}`,
-);
-
-// 两个下拉框（模型 / 语言）。
-const declDropdowns = declControls.filter((c) => c.startsWith('select|'));
-const impDropdowns = impControls.filter((c) => c.startsWith('select|'));
-check('声明式路径有两个下拉框', declDropdowns.length === 2, `got ${declDropdowns.length}`);
-check('命令式路径有两个下拉框', impDropdowns.length === 2, `got ${impDropdowns.length}`);
-check(
-	'模型下拉框有 3 个选项（vlm / pipeline / MinerU-HTML）',
-	declDropdowns.some((c) => (c.split('|')[3] ?? '').split(',').length === 3),
-	`got ${JSON.stringify(declDropdowns)}`,
-);
-check(
-	'语言下拉框有 7 个选项',
-	declDropdowns.some((c) => (c.split('|')[3] ?? '').split(',').length === 7),
-	`got ${JSON.stringify(declDropdowns)}`,
-);
-
-// 三个开关（公式 / 表格 / 自动拆分）。
-const declToggles = declControls.filter((c) => c.startsWith('label|'));
-const impToggles = impControls.filter((c) => c.startsWith('label|'));
-check('声明式路径有三个开关', declToggles.length === 3, `got ${declToggles.length}`);
-check('命令式路径有三个开关', impToggles.length === 3, `got ${impToggles.length}`);
-
-// --- 7. 使用说明必须在两条路径里都出现（1.13+ 用户曾看不到它） ---
-
-check(
-	'声明式路径有使用说明',
-	declContent.some((c) => c.includes('使用说明')),
-);
-check(
-	'命令式路径有使用说明',
-	impContent.some((c) => c.includes('使用说明')),
-);
-
-// --- 8. Token 的显示 / 隐藏按钮必须在两条路径里都在 ---
-
-// 没有它，用户唯一能确认「我粘贴对了没有」的办法是数星星 ——
-// 而粘贴时多一个空格就会导致 401，而错误只说「Token 无效」。
-// 图标记在按钮的类名上（`icon-eye`），所以查控件集合而不是查文字。
-const declHasEye = declControls.some((c) => c.includes('icon-eye'));
-const impHasEye = impControls.some((c) => c.includes('icon-eye'));
-check('声明式路径有 Token 显示 / 隐藏按钮', declHasEye);
-check('命令式路径有 Token 显示 / 隐藏按钮', impHasEye);
-
-// --- 9. 文案与实现必须一致（不允许承诺「会询问」但从不询问） ---
-
-/**
- * 读取使用说明文案。
- *
- * 用途：文案里承诺的行为必须真的存在。
- * 2026-11-20 实测：文案第 4 步写「完成后会询问是否打开」，
- * 但代码里 `openFile` 只在用户点「打开 Markdown」按钮时调用 ——
- * **从来没有「询问」这个动作**。用户照着说明找那个询问框，找不到。
- */
-function hintBody(): string {
-	const tab = makeTab();
-	const defs = tab.getSettingDefinitions() as unknown as DefinitionGroup[];
-	const item = (defs[0]?.items ?? []).find((i) => i.name === '使用说明');
-	return item?.desc ?? '';
-}
-
-const hint = hintBody();
-check('使用说明提到了「打开 Markdown」按钮', hint.includes('打开 Markdown'), hint);
-check(
-	'使用说明不再承诺「会询问是否打开」（实现里没有这个动作）',
-	!hint.includes('询问'),
-	hint,
-);
+// 恢复默认语言，避免影响后续（无状态，但保持整洁）。
+__setLanguage('zh-cn');
 
 if (failures > 0) {
 	console.error(`\n${failures} check(s) failed.`);

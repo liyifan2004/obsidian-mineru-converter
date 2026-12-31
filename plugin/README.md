@@ -23,19 +23,23 @@ Right-click any PDF / Word / PPT / Excel / image in your vault and convert it to
 
 PDF · Word (`.doc` / `.docx`) · PowerPoint (`.ppt` / `.pptx`) · Excel (`.xls` / `.xlsx`) · Images (`.png` / `.jpg` / `.jpeg` / `.webp` / `.gif` / `.bmp` / `.jp2`) · HTML (`.html` / `.htm`)
 
+## Requirements
+
+Obsidian **1.13.0 or later**.
+
 ## Quick start
 
 1. Apply for a MinerU API token at <https://mineru.net/apiManage/apiManage> (free tier available).
 2. In Obsidian → **Settings → Community plugins → MinerU Converter**, paste the token.
 3. Click **Test connection** to verify.
 4. Right-click any supported file in your vault → **Convert to Markdown via MinerU**.
-5. A `.md` file appears next to the original; the plugin will ask if you want to open it.
+5. A `.md` file appears next to the original. When the conversion finishes, click **Open Markdown** to open it.
 
 ## Configuration
 
 | Setting | Default | Notes |
 |---|---|---|
-| API Token | — | Required. Get from <https://mineru.net/apiManage/apiManage>. |
+| API token | — | Required. Get from <https://mineru.net/apiManage/apiManage>. Stored in plain text in `data.json`; do not sync the vault to an untrusted location. |
 | Model version | `vlm` | `vlm` = highest accuracy; `pipeline` = legacy default; `MinerU-HTML` = required for HTML inputs. |
 | Document language | `ch` | OCR hint. `ch` = Chinese + English; other options cover Japanese / Korean / Latin-script / Traditional Chinese. |
 | Recognize formulas | ✅ | Outputs math as LaTeX-style. For `vlm`, only affects inline formulas. |
@@ -131,7 +135,7 @@ src/
     convertFile.ts     # Right-click menu + command palette wiring
   ui/
     ProgressModal.ts   # Live progress modal
-    ConflictModal.ts   # "MD already exists — overwrite?" prompt
+    ConflictModal.ts   # ConfirmationModal wrapper: "MD already exists" (overwrite / skip / cancel)
   i18n/
     helpers.ts         # t() — locale-aware string lookup
     locale/

@@ -2,6 +2,25 @@
 
 实质性开发的简要记录。只记长期有价值的内容；调试细节不入库。
 
+## 2026-12-31 — 0.3.6：Wave 1 合规 / 正确性 / 无障碍加固
+
+**最低版本**：`minAppVersion` 1.5.0 → 1.13.0；删除命令式 `display()` 路径与旧版本守卫，设置页只保留声明式 `getSettingDefinitions()`。`versions.json` 新增 `0.3.6 → 1.13.0`。README 写明最低 Obsidian 版本。
+
+**代码变更**：
+| 文件 | 变化 |
+| --- | --- |
+| `src/ui/ConflictModal.ts` | 自绘 Modal 改为官方 `ConfirmationModal`（1.13+）；默认焦点在取消；覆盖按钮 `setDestructive` + 警示图标；文案说明覆盖会替换 .md 与 `images/` 同名图片且不可撤销；路径只展示一次 |
+| `src/commands/convertFile.ts` / `main.ts` | 同一文件转换中判重（`inFlight` Set），防止并发覆盖与重复扣配额 |
+| `src/ui/ProgressModal.ts` | 状态行 `role=status aria-live=polite`；进度条 `role=progressbar` + `aria-valuenow` 同步；终态回调释放判重 |
+| `src/settings.ts` | 删除 `display()`；眼睛按钮 `aria-pressed`；空 Token 提示改为就地提示并聚焦输入框；Token 描述说明明文存储位置 |
+| `src/i18n/helpers.ts` | `moment.locale()`（模块加载时一次）改为 `getLanguage()` 惰性求值 |
+| `src/api/MinerUClient.ts` / `src/utils/constants.ts` | 请求 5 分钟超时；上传按体积计算超时（`uploadTimeoutMs`，0.3 MB/s 基准） |
+| `test/` | `tsconfig.test.json` + `npm test` 先类型检查 `test/**`；`verify-settings-parity` 改为单一路径 + 双语；新增 `verify-conflict-modal`；`verify-version-sync` 校验根目录副本逐字节一致 |
+| `eslint.config.js` / `package.json` | `eslint-plugin-obsidianmd` 升至 0.6.0，启用 `recommendedWithLocalesEn`；`eslint .` 覆盖 `manifest.json` / `LICENSE`；sentence-case 豁免仅限产品名与标识符 |
+
+**验证**：`npx eslint .` 0 错 0 警；`tsc --noEmit` / `tsc -p tsconfig.test.json` 0 错；`stylelint` 通过；`npm test` 7/7 通过；`npm run build` 通过。
+**未验证**：Obsidian 1.13+ 实机界面（ConfirmationModal、getSettingDefinitions 渲染、读屏播报）未在真机点验。
+
 ## 2026-11-03 — 0.3.4：ZIP 路径穿越修复
 
 **触发**：自动化例行研究轮（第四轮）深入 `plugin/src/**` 代码层，逐环核实「远端 ZIP → 落盘」这条链路。

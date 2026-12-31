@@ -7,6 +7,10 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg?style=flat-square)](LICENSE)
 [![Release](https://img.shields.io/github/v/release/liyifan2004/obsidian-mineru-converter?style=flat-square)](https://github.com/liyifan2004/obsidian-mineru-converter/releases)
 
+## 环境要求
+
+Obsidian **1.13.0 或更高版本**。
+
 ## 快速上手
 
 1. 在 <https://mineru.net/apiManage/apiManage> 申请 MinerU API token（有免费额度）。

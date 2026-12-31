@@ -7,6 +7,10 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg?style=flat-square)](LICENSE)
 [![Release](https://img.shields.io/github/v/release/liyifan2004/obsidian-mineru-converter?style=flat-square)](https://github.com/liyifan2004/obsidian-mineru-converter/releases)
 
+## Requirements
+
+Obsidian **1.13.0 or later**.
+
 ## Quick start
 
 1. Apply for a MinerU API token at <https://mineru.net/apiManage/apiManage> (free tier available).
