@@ -7,7 +7,7 @@ import {
 } from '../utils/constants';
 import { t } from '../i18n/helpers';
 import { ProgressModal } from '../ui/ProgressModal';
-import { ConflictModal } from '../ui/ConflictModal';
+import { promptConflict } from '../ui/ConflictModal';
 import { Logger } from '../utils/logger';
 
 const log = new Logger('convertFile');
@@ -103,42 +103,55 @@ async function runConvert(
 		return;
 	}
 
-	// The file may have been deleted or moved between the menu click and here.
-	if (!(plugin.app.vault.getAbstractFileByPath(file.path) instanceof TFile)) {
-		new Notice(t('fileNotFound'), 6000);
+	// One conversion per file at a time: a second concurrent run would upload
+	// twice, spend quota twice, and silently overwrite the first result.
+	if (plugin.inFlight.has(file.path)) {
+		new Notice(t('alreadyConverting')(file.name), 4000);
 		return;
 	}
-
-	// MinerU refuses anything over 200 MB. Say so locally instead of uploading
-	// a huge file and getting a generic server error back.
-	if (file.stat.size > MAX_FILE_SIZE) {
-		new Notice(
-			t('fileTooLarge')((file.stat.size / (1024 * 1024)).toFixed(1)),
-			8000,
-		);
-		return;
-	}
-
-	// Check sibling .md existence
-	const mdPath = siblingMdPath(file);
-	const adapter = plugin.app.vault.adapter;
-	const exists = await adapter.exists(mdPath);
-
-	if (exists) {
-		const conflict = new ConflictModal(plugin.app, mdPath);
-		conflict.open();
-		const choice = await conflict.waitForChoice();
-		if (choice === 'cancel') {
-			log.debug('User cancelled due to conflict on', mdPath);
+	plugin.inFlight.add(file.path);
+	let handedOff = false;
+	try {
+		// The file may have been deleted or moved between the menu click and here.
+		if (!(plugin.app.vault.getAbstractFileByPath(file.path) instanceof TFile)) {
+			new Notice(t('fileNotFound'), 6000);
 			return;
 		}
-		if (choice === 'skip') {
-			new Notice(t('conflictSkipped')(mdPath), 4000);
+
+		// MinerU refuses anything over 200 MB. Say so locally instead of uploading
+		// a huge file and getting a generic server error back.
+		if (file.stat.size > MAX_FILE_SIZE) {
+			new Notice(
+				t('fileTooLarge')((file.stat.size / (1024 * 1024)).toFixed(1)),
+				8000,
+			);
 			return;
 		}
-		// choice === 'overwrite' → continue
-	}
 
-	// Open progress modal; it handles the actual work + file writing.
-	new ProgressModal(plugin.app, file, plugin.settings).open();
+		// Check sibling .md existence
+		const mdPath = siblingMdPath(file);
+		const adapter = plugin.app.vault.adapter;
+		const exists = await adapter.exists(mdPath);
+
+		if (exists) {
+			const choice = await promptConflict(plugin.app, mdPath);
+			if (choice === 'cancel') {
+				log.debug('User cancelled due to conflict on', mdPath);
+				return;
+			}
+			if (choice === 'skip') {
+				new Notice(t('conflictSkipped')(mdPath), 4000);
+				return;
+			}
+			// choice === 'overwrite' → continue
+		}
+
+		// Open progress modal; it handles the actual work + file writing.
+		handedOff = true;
+		new ProgressModal(plugin.app, file, plugin.settings, () => {
+			plugin.inFlight.delete(file.path);
+		}).open();
+	} finally {
+		if (!handedOff) plugin.inFlight.delete(file.path);
+	}
 }

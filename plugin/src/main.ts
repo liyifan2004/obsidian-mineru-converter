@@ -8,6 +8,12 @@ import { registerConvertFileCommand } from './commands/convertFile';
 
 export default class MinerUConverterPlugin extends Plugin {
 	settings!: MinerUConverterSettings;
+	/**
+	 * Vault paths of conversions currently in flight. Guards against a second
+	 * right-click on the same file running a parallel conversion and silently
+	 * overwriting the first result.
+	 */
+	readonly inFlight = new Set<string>();
 
 	async onload(): Promise<void> {
 		await this.loadSettings();

@@ -65,6 +65,8 @@ export class ProgressModal extends Modal {
 		app: ConstructorParameters<typeof Modal>[0],
 		file: TFile,
 		settings: MinerUConverterSettings,
+		/** Called once the conversion reaches a terminal state (done/failed/cancelled). */
+		private readonly onTerminal: () => void = () => {},
 	) {
 		super(app);
 		this.file = file;
@@ -75,18 +77,30 @@ export class ProgressModal extends Modal {
 		const { contentEl, titleEl } = this;
 		titleEl.setText(t('progressTitle'));
 
-		// Status line — large, prominent
-		this.statusEl = contentEl.createDiv({ cls: 'mineru-status' });
+		// Status line — large, prominent. aria-live so screen readers hear
+		// phase changes; polite because updates are periodic, not urgent.
+		this.statusEl = contentEl.createDiv({
+			cls: 'mineru-status',
+			attr: { role: 'status', 'aria-live': 'polite' },
+		});
 		this.statusEl.setText(t('progressSubmitting'));
 
 		// Detail line — smaller, secondary
 		this.detailEl = contentEl.createDiv({ cls: 'mineru-detail' });
 		this.detailEl.setText(this.file.path);
 
-		// Progress bar
-		this.progressEl = contentEl.createDiv({ cls: 'mineru-progress' });
+		// Progress bar — exposed as a semantic progressbar (indeterminate until
+		// setProgress receives a ratio).
+		this.progressEl = contentEl.createDiv({
+			cls: 'mineru-progress',
+			attr: {
+				role: 'progressbar',
+				'aria-valuemin': '0',
+				'aria-valuemax': '100',
+				'aria-label': t('progressTitle'),
+			},
+		});
 		this.progressBarEl = this.progressEl.createDiv({ cls: 'mineru-progress-bar' });
-		this.progressBarEl.setCssProps({ width: '0%' });
 
 		// Actions row
 		this.actionsEl = contentEl.createDiv({ cls: 'mineru-actions' });
@@ -355,6 +369,7 @@ export class ProgressModal extends Modal {
 
 	private handleDone(mdPath: string): void {
 		this.terminal = true;
+		this.onTerminal();
 
 		// Background mode: modal already closed. Notify instead of showing UI.
 		if (this.mode === 'background') {
@@ -381,6 +396,7 @@ export class ProgressModal extends Modal {
 
 	private handleFailed(errMsg: string): void {
 		this.terminal = true;
+		this.onTerminal();
 
 		if (this.mode === 'background') {
 			void this.notifyBackgroundComplete(null, errMsg);
@@ -399,6 +415,7 @@ export class ProgressModal extends Modal {
 
 	private handleCancelled(): void {
 		this.terminal = true;
+		this.onTerminal();
 
 		if (this.mode === 'background') {
 			// Nothing to notify — user already moved on.
@@ -491,6 +508,7 @@ export class ProgressModal extends Modal {
 	private setProgress(ratio: number | null): void {
 		if (ratio == null) {
 			this.progressEl.addClass('is-indeterminate');
+			this.progressEl.removeAttribute('aria-valuenow');
 			// Clear the inline width so the stylesheet's
 			// `.mineru-progress.is-indeterminate .mineru-progress-bar` rule owns
 			// it — no `!important` needed to beat an inline declaration.
@@ -501,6 +519,7 @@ export class ProgressModal extends Modal {
 		this.progressEl.removeClass('is-indeterminate');
 		this.progressBarEl.classList.remove('is-animating');
 		const pct = Math.max(0, Math.min(100, Math.round(ratio * 100)));
+		this.progressEl.setAttribute('aria-valuenow', String(pct));
 		this.progressBarEl.setCssProps({ width: `${pct}%` });
 	}
 }

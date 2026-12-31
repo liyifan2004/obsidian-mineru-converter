@@ -7,7 +7,10 @@ export default {
 
 	// Errors / notices
 	noApiToken:
-		'MinerU: API Token is not set. Open Settings → Community plugins → MinerU Converter to add your token.',
+		'MinerU: API token is not set. Open Settings → Community plugins → MinerU Converter to add your token.',
+	tokenRequired: 'Paste your API token above first.',
+	alreadyConverting: (fileName: string) =>
+		`MinerU: ${fileName} is already being converted.`,
 	fileNotFound: 'MinerU: file not found — has it been deleted?',
 	fileTooLarge: (sizeMB: string) =>
 		`MinerU: file is ${sizeMB} MB, which exceeds the 200 MB limit.`,
@@ -16,7 +19,7 @@ export default {
 	pdfPageLimitUnsplittable:
 		'This PDF exceeds MinerU\'s 200-page limit and the plugin could not split it locally (the file may be encrypted, permission-protected, or malformed). Please decrypt or split it manually, then try again.',
 	pdfPageLimitAutoSplitOff:
-		'This PDF exceeds MinerU\'s 200-page limit. Turn on "Auto-split oversized PDFs" under Settings → MinerU Converter, or split the file manually.',
+		'This PDF exceeds MinerU\'s 200-page limit. Turn on "auto-split oversized PDFs" under Settings → MinerU Converter, or split the file manually.',
 	pdfPageLimitMismatch:
 		'The plugin counted fewer than 200 pages, but MinerU still rejected the file as too long. Please split it manually and try again.',
 	nonPdfPageLimit:
@@ -26,9 +29,9 @@ export default {
 
 	// Conflict modal
 	conflictTitle: 'Markdown file already exists',
-	conflictDesc: (mdPath: string) =>
-		`A Markdown file already exists at:\n${mdPath}\n\nWhat do you want to do?`,
-	conflictOverwrite: 'Overwrite',
+	conflictDesc:
+		'Overwriting replaces the existing Markdown file and any same-named images in the images/ folder. This cannot be undone. What do you want to do?',
+	conflictOverwrite: 'Overwrite existing',
 	conflictSkip: 'Skip',
 	conflictCancel: 'Cancel',
 	conflictSkipped: (mdPath: string) =>
@@ -85,16 +88,16 @@ export default {
 	// 同 fleet 的 obsidian-media-speed-enhancer 1.0.42 就是因此被商店审查打回、
 	// 插件从目录列表下架。所以这里用功能分类名，而不是插件名。
 	settingsSection: 'Conversion',
-	settingsTokenName: 'API Token',
+	settingsTokenName: 'API token',
 	settingsTokenDesc:
-		'Get your token at https://mineru.net/apiManage/apiManage. Stored locally in this vault only.',
+		"Get your token at https://mineru.net/apiManage/apiManage. Saved in plain text in this vault's plugin data file (data.json). Do not sync this vault to a location you do not trust.",
 	settingsTokenPlaceholder: 'eyJ0eXAiOiJKV1Qi...',
 	settingsModelName: 'Model version',
 	settingsModelDesc:
-		'vlm = recommended (highest accuracy). pipeline = legacy default. MinerU-HTML = required for HTML files.',
+		'Recommended: vlm (highest accuracy). Legacy default: pipeline. Required for HTML files: MinerU-HTML.',
 	settingsLanguageName: 'Document language',
 	settingsLanguageDesc:
-		'Language hint for OCR. ch = Chinese + English (most common).',
+		'Language hint for OCR. Chinese + English is the most common choice (ch).',
 	settingsFormulaName: 'Recognize formulas',
 	settingsFormulaDesc:
 		'Enable math-formula recognition (LaTeX-style output). For vlm, this only affects inline formulas.',
@@ -132,7 +135,7 @@ export default {
 	apiErrA0211: 'Token expired. Please generate a new one at mineru.net.',
 	apiErr60005: 'File exceeds the 200 MB size limit.',
 	apiErr60006:
-		'File exceeds MinerU\'s 200-page limit. For a PDF, turn on "Auto-split oversized PDFs" or split the file manually.',
+		'File exceeds MinerU\'s 200-page limit. For a PDF, turn on "auto-split oversized PDFs" or split the file manually.',
 	apiErr60007: 'MinerU model service is temporarily unavailable. Please retry.',
 	apiErr60009: 'MinerU task queue is full. Please wait a moment and retry.',
 	apiErr60018: 'Daily quota exceeded (1000 pages). Try again tomorrow.',

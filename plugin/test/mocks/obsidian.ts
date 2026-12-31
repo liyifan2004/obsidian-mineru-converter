@@ -30,7 +30,7 @@
  * 而不是「某个中间结构的记录」。
  */
 
-/** Obsidian 界面语言。src/i18n/helpers.ts 通过 moment.locale() 读它。 */
+/** Obsidian 界面语言。src/i18n/helpers.ts 通过 getLanguage() 读它。 */
 let mockLanguage = 'zh-cn';
 
 export function __setLanguage(language: string): void {
@@ -63,11 +63,6 @@ export function requireApiVersion(version: string): boolean {
 	if (b !== y) return b > y;
 	return c >= z;
 }
-
-/** moment.locale() —— src/i18n/helpers.ts 在模块加载时读它。 */
-export const moment = {
-	locale: (): string => mockLanguage,
-};
 
 // ---------------------------------------------------------------- 类型桩
 
@@ -233,6 +228,102 @@ export class Modal {
 	}
 }
 
+export interface ConfirmationButtonRecord {
+	text: string;
+	icon: string;
+	destructive: boolean;
+	cancel: boolean;
+	initialFocus: boolean;
+	click?: () => unknown;
+}
+
+export const __createdConfirmationModals: ConfirmationModal[] = [];
+
+/**
+ * ConfirmationModal 桩（Obsidian 1.13+）。
+ *
+ * ConflictModal 依赖它渲染按钮行。桩记录每个按钮的文案 / 图标 /
+ * setDestructive / setCancel / setInitialFocus，让测试能断言
+ *「默认焦点不在破坏性按钮上」。
+ */
+export class ConfirmationModal extends Modal {
+	buttonContainerEl: HTMLElement = createContainerEl();
+	buttons: ConfirmationButtonRecord[] = [];
+
+	constructor(app: App) {
+		super(app);
+		__createdConfirmationModals.push(this);
+	}
+
+	addClass(_cls: string): this {
+		return this;
+	}
+
+	addButton(cb: (btn: unknown) => unknown): this {
+		const rec: ConfirmationButtonRecord = {
+			text: '',
+			icon: '',
+			destructive: false,
+			cancel: false,
+			initialFocus: false,
+		};
+		this.buttons.push(rec);
+		const btn = {
+			buttonEl: createContainerEl(),
+			setButtonText(text: string) {
+				rec.text = text;
+				return btn;
+			},
+			setIcon(icon: string) {
+				rec.icon = icon;
+				return btn;
+			},
+			setDestructive() {
+				rec.destructive = true;
+				return btn;
+			},
+			setWarning() {
+				rec.destructive = true;
+				return btn;
+			},
+			setCancel() {
+				rec.cancel = true;
+				return btn;
+			},
+			setInitialFocus() {
+				rec.initialFocus = true;
+				return btn;
+			},
+			setCta() {
+				return btn;
+			},
+			setTooltip() {
+				return btn;
+			},
+			setDisabled() {
+				return btn;
+			},
+			onClick(cb: () => unknown) {
+				rec.click = cb;
+				return btn;
+			},
+		};
+		cb(btn);
+		return this;
+	}
+
+	addCancelButton(text?: string): this {
+		this.buttons.push({
+			text: text ?? 'Cancel',
+			icon: '',
+			destructive: false,
+			cancel: true,
+			initialFocus: false,
+		});
+		return this;
+	}
+}
+
 export class Menu {
 	items: MenuItem[] = [];
 
@@ -332,6 +423,8 @@ export function createContainerEl(): HTMLElement {
 			},
 			setText(text: string) {
 				el.textContent = text;
+				const own = (el as unknown as { __own?: ElementRecord }).__own;
+				if (own) own.text = text;
 			},
 			empty() {
 				el.children.length = 0;
@@ -341,14 +434,19 @@ export function createContainerEl(): HTMLElement {
 			setCssProps(_props: Record<string, string>) {
 				/* noop */
 			},
-			setAttribute(_name: string, _value: string) {
-				/* noop */
+			attrs: {} as Record<string, string>,
+			setAttribute(name: string, value: string) {
+				el.attrs[name] = value;
+				const own = (el as unknown as { __own?: ElementRecord }).__own;
+				if (own) own.attrs = { ...el.attrs };
 			},
-			removeAttribute(_name: string) {
-				/* noop */
+			removeAttribute(name: string) {
+				delete el.attrs[name];
+				const own = (el as unknown as { __own?: ElementRecord }).__own;
+				if (own) own.attrs = { ...el.attrs };
 			},
-			getAttribute(_name: string): string | null {
-				return null;
+			getAttribute(name: string): string | null {
+				return el.attrs[name] ?? null;
 			},
 			addEventListener(_type: string, _cb: unknown) {
 				/* noop */
@@ -378,11 +476,17 @@ export function createContainerEl(): HTMLElement {
 					text: options?.text ?? '',
 					cls: options?.cls ?? '',
 					options: options?.options ?? [],
+					attrs: {},
 				};
 				el.__visible.push(own);
 				// 元素记住自己那条记录 —— 「往这个 select 里加选项」
 				// 要改的是 select 自己的记录，不是最后一条 option 的。
 				(child as unknown as { __own?: ElementRecord }).__own = own;
+				for (const [name, value] of Object.entries(options?.attr ?? {})) {
+					if (value !== null && value !== undefined && value !== false) {
+						child.setAttribute(name, String(value));
+					}
+				}
 				return child;
 			},
 			/**
@@ -408,6 +512,8 @@ export interface CreateElOptions {
 	text?: string;
 	/** 下拉框的选项值（用户看得见的菜单项）。 */
 	options?: string[];
+	/** HTML attributes (role / aria-live / aria-valuenow ...). */
+	attr?: Record<string, string | number | boolean | null>;
 }
 
 /** 一个被创建出来的元素在「用户能感知什么」这个维度上的记录。 */
@@ -416,6 +522,7 @@ export interface ElementRecord {
 	text: string;
 	cls: string;
 	options: string[];
+	attrs?: Record<string, string>;
 }
 
 /**
@@ -659,6 +766,12 @@ export interface RecordedControl {
 	icon?: string;
 	/** 按钮的悬停提示 */
 	tooltip?: string;
+	/** 按钮上的 HTML 属性（aria-pressed 等）。 */
+	attrs?: Record<string, string>;
+	/** 按钮的点击回调（测试可直接调用）。 */
+	click?: () => unknown;
+	/** 文本输入控件的 inputEl 引用（测试可直接读/改 type）。 */
+	input?: { type: string };
 }
 
 export const __createdControls: RecordedControl[] = [];
@@ -669,6 +782,7 @@ function makeButtonStub(setting: Setting): unknown {
 		name: setting.name,
 		text: '',
 		options: [],
+		attrs: {},
 	};
 	__createdControls.push(rec);
 	// 控件必须挂在**这一行的控制列**上 —— 真实 Obsidian 就是这样。
@@ -689,6 +803,17 @@ function makeButtonStub(setting: Setting): unknown {
 			buttonEl.addClass(`icon-${name}`);
 			return this;
 		},
+		buttonEl: {
+			addClass: (cls: string) => buttonEl.addClass(cls),
+			setAttribute: (name: string, value: string) => {
+				buttonEl.setAttribute(name, value);
+				rec.attrs![name] = value;
+			},
+			removeAttribute: (name: string) => {
+				buttonEl.removeAttribute(name);
+				delete rec.attrs![name];
+			},
+		},
 		/** 悬停提示 —— 用户能读到。 */
 		setTooltip(text: string) {
 			tooltip.value = text;
@@ -706,7 +831,8 @@ function makeButtonStub(setting: Setting): unknown {
 			if (own) own.text = text;
 			return this;
 		},
-		onClick(_cb: unknown) {
+		onClick(cb: () => unknown) {
+			rec.click = cb;
 			return this;
 		},
 		setDisabled(_v: boolean) {
@@ -744,10 +870,23 @@ function makeTextStub(setting: Setting): unknown {
 		text: '',
 		options: [],
 	};
+	const inputEl = {
+		type: 'text',
+		autocomplete: '',
+		spellcheck: false,
+		attrs: {} as Record<string, string>,
+		focus() {
+			/* noop */
+		},
+		setAttribute(name: string, value: string) {
+			this.attrs[name] = value;
+		},
+	};
+	rec.input = inputEl;
 	__createdControls.push(rec);
 	setting.controlEl.createEl('input', {});
 	return {
-		inputEl: { type: 'text', autocomplete: '', spellcheck: false },
+		inputEl,
 		setPlaceholder(text: string) {
 			rec.text = text;
 			return this;

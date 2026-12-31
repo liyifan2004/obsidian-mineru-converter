@@ -8,6 +8,8 @@ export default {
 	// 错误 / 提示
 	noApiToken:
 		'MinerU：尚未填写 API Token，请到 设置 → 第三方插件 → MinerU 转换器 配置。',
+	tokenRequired: '请先在上方填入 API Token。',
+	alreadyConverting: (fileName: string) => `MinerU：${fileName} 正在转换中。`,
 	fileNotFound: 'MinerU：文件未找到，可能已被删除。',
 	fileTooLarge: (sizeMB: string) =>
 		`MinerU：文件 ${sizeMB} MB，超出 200 MB 上限。`,
@@ -26,9 +28,9 @@ export default {
 
 	// 冲突弹窗
 	conflictTitle: 'Markdown 文件已存在',
-	conflictDesc: (mdPath: string) =>
-		`同名 Markdown 文件已存在：\n${mdPath}\n\n请选择处理方式：`,
-	conflictOverwrite: '覆盖',
+	conflictDesc:
+		'覆盖会同时替换已有的 Markdown 文件以及 images/ 文件夹中的同名图片，且无法撤销。请选择处理方式：',
+	conflictOverwrite: '覆盖现有文件',
 	conflictSkip: '跳过',
 	conflictCancel: '取消',
 	conflictSkipped: (mdPath: string) => `MinerU：已跳过（${mdPath} 已存在）。`,
@@ -81,7 +83,7 @@ export default {
 	settingsSection: '文档转换',
 	settingsTokenName: 'API Token',
 	settingsTokenDesc:
-		'请到 https://mineru.net/apiManage/apiManage 申请。Token 仅保存在本地 Vault，不会上传。',
+		'请到 https://mineru.net/apiManage/apiManage 申请。Token 以明文保存在本 Vault 的插件数据文件（data.json）中，请勿把这个 Vault 同步到你不信任的位置。',
 	settingsTokenPlaceholder: 'eyJ0eXAiOiJKV1Qi...',
 	settingsModelName: '模型版本',
 	settingsModelDesc:
