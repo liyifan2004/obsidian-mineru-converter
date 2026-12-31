@@ -5,6 +5,9 @@ import {
 	HTTP_429_MAX_RETRIES,
 	DEFAULT_POLL_INTERVAL_SEC,
 	MAX_POLL_TIME_MS,
+	MAX_EMPTY_POLLS,
+	REQUEST_TIMEOUT_MS,
+	uploadTimeoutMs,
 	SINGLE_FILE_DATA_ID,
 } from '../utils/constants';
 import { Logger } from '../utils/logger';
@@ -100,6 +103,12 @@ export function localizeApiError(err: unknown): string {
 			return t('apiErr60006');
 		case 'rate-limit':
 			return t('apiErrRateLimit');
+		case 'request-timeout':
+			return t('apiErrRequestTimeout');
+		case 'poll-empty':
+			return t('apiErrPollEmpty');
+		case 'poll-timeout':
+			return t('apiErrPollTimeout');
 		case -60005:
 		case '60005':
 			return t('apiErr60005');
@@ -228,7 +237,7 @@ export class MinerUClient {
 	async testConnection(): Promise<{ ok: boolean; message: string }> {
 		try {
 			const probeId = '00000000-0000-0000-0000-000000000000';
-			const res = await requestUrl({
+			const res = await this.requestWithTimeout({
 				url: `${MINERU_BASE_URL}/api/v4/extract-results/batch/${probeId}`,
 				method: 'GET',
 				headers: this.authHeaders(),
@@ -304,12 +313,19 @@ export class MinerUClient {
 	): Promise<void> {
 		// requestUrl doesn't expose PUT body=ArrayBuffer directly? It does —
 		// body can be string | ArrayBuffer. Use ArrayBuffer.
-		const res = await requestUrl({
-			url: uploadUrl,
-			method: 'PUT',
-			body: bytes,
-			throw: false,
-		});
+		//
+		// The timeout scales with the payload: a fixed 5-minute budget fails
+		// any upload above ~0.68 MB/s, so a slow 200 MB upload would always be
+		// cut off mid-transfer.
+		const res = await this.requestWithTimeout(
+			{
+				url: uploadUrl,
+				method: 'PUT',
+				body: bytes,
+				throw: false,
+			},
+			uploadTimeoutMs(bytes.byteLength),
+		);
 		// requestUrl is not abort-aware via the same path; use the signal
 		// for cancellation between steps.
 		if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
@@ -327,17 +343,32 @@ export class MinerUClient {
 	/**
 	 * Poll the batch until all `total` files have reached a terminal state
 	 * or max poll time elapses. Calls onProgress with `parsing` updates.
+	 *
+	 * `pollIntervalSec` defaults to {@link DEFAULT_POLL_INTERVAL_SEC}.
+	 * It is a parameter (not a module constant) so the offline test can
+	 * drive the loop without waiting 15 seconds per iteration — and so
+	 * there is exactly one place that decides how often we ask.
 	 */
 	private async pollBatch(
 		batchId: string,
 		total: number,
 		onProgress: ProgressCallback,
 		signal?: AbortSignal,
+		pollIntervalSec: number = DEFAULT_POLL_INTERVAL_SEC,
 	): Promise<ExtractResultItem[]> {
-		const POLL_INTERVAL_MS = DEFAULT_POLL_INTERVAL_SEC * 1000;
+		const POLL_INTERVAL_MS = pollIntervalSec * 1000;
 		const MAX_POLL_MS = MAX_POLL_TIME_MS;
 		const start = Date.now();
 		const done = new Set<string>();
+		/**
+		 * 连续拿到空结果的次数。
+		 *
+		 * 服务端刚建好 batch 时可能还没调度，第一次轮询返回空数组是正常的。
+		 * 但连续很多次都空，说明这个 batch 根本不存在 ——
+		 * 没有这个保护，循环会空转到 2 小时的超时才抛错，
+		 * 而用户看到的是「0/1 done，已经 xx 分钟」，跟正常排队分不出来。
+		 */
+		let emptyPolls = 0;
 
 		while (done.size < total) {
 			if (signal?.aborted) {
@@ -360,6 +391,17 @@ export class MinerUClient {
 			);
 
 			const results = data.extract_result ?? [];
+			if (results.length === 0) {
+				emptyPolls += 1;
+				if (emptyPolls >= MAX_EMPTY_POLLS) {
+					throw new MinerUError(
+						`No results after ${emptyPolls} polls — the task may not exist`,
+						'poll-empty',
+					);
+				}
+			} else {
+				emptyPolls = 0;
+			}
 			let pending = 0;
 			for (const r of results) {
 				const id = r.data_id ?? '';
@@ -396,7 +438,7 @@ export class MinerUClient {
 		signal?: AbortSignal,
 	): Promise<ArrayBuffer> {
 		if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
-		const res = await requestUrl({
+		const res = await this.requestWithTimeout({
 			url: zipUrl,
 			method: 'GET',
 			throw: false,
@@ -417,7 +459,7 @@ export class MinerUClient {
 	 * errors. Treats any non-200 with a JSON envelope as a MinerUError using
 	 * the API's `code` field.
 	 */
-	private async requestWithRetry<T>(
+	protected async requestWithRetry<T>(
 		method: 'GET' | 'POST' | 'PUT',
 		path: string,
 		body: unknown,
@@ -438,7 +480,7 @@ export class MinerUClient {
 		let rateLimitRetries = 0;
 		while (true) {
 			if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
-			const res = await requestUrl(init);
+			const res = await this.requestWithTimeout(init);
 
 			if (res.status === 429) {
 				rateLimitRetries += 1;
@@ -493,6 +535,40 @@ export class MinerUClient {
 			const msg =
 				envelope?.msg || `HTTP ${res.status}: ${res.text.slice(0, 200)}`;
 			throw new MinerUError(msg, code, res.status);
+		}
+	}
+
+	/**
+	 * 带超时的请求。
+	 *
+	 * Obsidian 的 `requestUrl` 没有 timeout 参数，也不接受 signal ——
+	 * 一次请求挂死就是永远挂着（进度模态框转圈到用户以为插件死了）。
+	 *
+	 * 用 `Promise.race` 兜一层：超时后抛 `MinerUError('request-timeout')`，
+	 * 走的是和其它错误一样的通路，用户能看见「请求超时」而不是无限等待。
+	 *
+	 * 定时器在请求先完成时会被清掉 —— 否则每次请求都留一个 5 分钟的
+	 * 挂单，长时间轮询会累积成百上千个。
+	 */
+	private async requestWithTimeout(
+		params: Parameters<typeof requestUrl>[0],
+		timeoutMs: number = REQUEST_TIMEOUT_MS,
+	): Promise<Awaited<ReturnType<typeof requestUrl>>> {
+		let timer: number | undefined;
+		const timeout = new Promise<never>((_resolve, reject) => {
+			timer = window.setTimeout(() => {
+				reject(
+					new MinerUError(
+						`Request timed out after ${Math.round(timeoutMs / 1000)} seconds`,
+						'request-timeout',
+					),
+				);
+			}, timeoutMs);
+		});
+		try {
+			return await Promise.race([requestUrl(params), timeout]);
+		} finally {
+			if (timer !== undefined) window.clearTimeout(timer);
 		}
 	}
 

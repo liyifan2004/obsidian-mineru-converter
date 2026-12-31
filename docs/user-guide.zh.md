@@ -7,7 +7,7 @@
 1. 在 <https://mineru.net/apiManage/apiManage> 申请 MinerU API token（有免费额度）。
 2. 在 Obsidian → **设置 → 第三方插件 → MinerU Converter** 中粘贴 token，点 **Test connection** 验证。
 3. 在文件列表中右键任意 PDF / Word / PPT / Excel / 图片 → **Convert to Markdown via MinerU**。
-4. 转换出的 `.md` 文件会出现在原文件旁边，插件会询问是否打开。
+4. 转换出的 `.md` 文件会出现在原文件旁边。转换结束时进度窗口上会出现「打开 Markdown」按钮，点它可以打开结果。
 
 ### 超长 PDF
 

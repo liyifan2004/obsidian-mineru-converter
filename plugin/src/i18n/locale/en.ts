@@ -104,10 +104,12 @@ export default {
 	settingsAutoSplitDesc:
 		'When on: a PDF longer than 200 pages is split into 200-page parts, each part is parsed by MinerU, and the results are merged back into one Markdown file (all images share a single images/ folder). The merged file looks exactly like a non-split conversion. When off, an oversized PDF fails with an error.',
 	settingsTestConnection: 'Test connection',
+	settingsShowToken: 'Show token',
+	settingsHideToken: 'Hide token',
 	settingsTestOk: 'Token looks valid.',
 	settingsHintTitle: 'How to use',
 	settingsHintBody:
-		'1. Paste your token above and click "Test connection".\n2. Right-click any supported file (PDF / Word / PPT / Excel / image) in the file explorer.\n3. Choose "Convert to Markdown via MinerU".\n4. The new .md file appears next to the original; you will be asked if you want to open it.',
+		'1. Paste your token above and click "Test connection".\n2. Right-click any supported file (PDF / Word / PPT / Excel / image) in the file explorer.\n3. Choose "Convert to Markdown via MinerU".\n4. The new .md file appears next to the original. When the conversion finishes, click "Open Markdown" to open it.',
 
 	// Model options
 	modelVlm: 'vlm (recommended)',
@@ -136,6 +138,12 @@ export default {
 	apiErr60018: 'Daily quota exceeded (1000 pages). Try again tomorrow.',
 	apiErrRateLimit:
 		'Rate limited (HTTP 429) too many times. Please wait a few minutes and try again.',
+	apiErrRequestTimeout:
+		'The server did not respond in time. Check your network connection and try again.',
+	apiErrPollEmpty:
+		'The server returned no task status. The task may no longer exist — please try again.',
+	apiErrPollTimeout:
+		'Parsing took too long and was cancelled. Try again, or split the document manually.',
 	apiErrGeneric: (code: string | number, msg: string) =>
 		`MinerU API error [${code}]: ${msg}`,
 };

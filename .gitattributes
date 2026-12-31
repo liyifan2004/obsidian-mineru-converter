@@ -1,0 +1,8 @@
+# Normalize line endings: the repository stores LF, regardless of the editor.
+* text=auto eol=lf
+*.ts text eol=lf
+*.js text eol=lf
+*.mjs text eol=lf
+*.json text eol=lf
+*.css text eol=lf
+*.md text eol=lf

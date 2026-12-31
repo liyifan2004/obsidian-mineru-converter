@@ -4,6 +4,22 @@
  * No hardcoded colors.
  */
 
+/* ---------- Settings page ---------- */
+
+/*
+ * 使用说明是 4 条编号步骤，每条一行。
+ *
+ * Obsidian 的 `.setting-item-description` 用 `white-space: normal`，
+ * 换行符会被折成空格 —— 4 条步骤挤成一段流水文字，
+ * 「第 2 步」和「第 3 步」的分界就找不到了。
+ *
+ * `pre-line` 保留段落里的换行，同时仍按宽度自动折行 ——
+ * 窄窗口下长句不会溢出。
+ */
+.mineru-howto {
+	white-space: pre-line;
+}
+
 /* ---------- Progress modal ---------- */
 
 /* Shown/hidden as the conversion moves through its phases. Toggled with

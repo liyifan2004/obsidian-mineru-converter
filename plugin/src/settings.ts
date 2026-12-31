@@ -45,6 +45,14 @@ export const DEFAULT_SETTINGS: MinerUConverterSettings = {
  * is present, so both can coexist without double rendering.
  */
 export class MinerUConverterSettingTab extends PluginSettingTab {
+	/**
+	 * Token 输入框的元素。
+	 *
+	 * 「显示 / 隐藏」按钮需要改它的 `type` —— Obsidian 的 `TextComponent`
+	 * 没有提供这个开关，只能自己记住这个元素。
+	 */
+	private tokenInputEl: HTMLInputElement | undefined;
+
 	constructor(app: App, private readonly plugin: MinerUConverterPlugin) {
 		super(app, plugin);
 	}
@@ -60,6 +68,13 @@ export class MinerUConverterSettingTab extends PluginSettingTab {
 						name: t('settingsHintTitle'),
 						desc: t('settingsHintBody'),
 						searchable: false,
+						// 说明是 4 条编号步骤，每条要占一行 —— Obsidian 的描述区
+						// 默认 `white-space: normal`，换行会被折掉。
+						// `mineru-howto` 类把它改成 `pre-line`。
+						// 命令式路径也要加同一个类，两边观感才一致。
+						render: (setting: Setting) => {
+							setting.descEl.addClass('mineru-howto');
+						},
 					},
 					{
 						name: t('settingsTokenName'),
@@ -137,9 +152,14 @@ export class MinerUConverterSettingTab extends PluginSettingTab {
 			.setHeading();
 
 		// How-to hint
-		new Setting(containerEl)
+		//
+		// 说明是 4 条编号步骤，每条要占一行 —— Obsidian 的描述区默认
+		// `white-space: normal`，换行会被折掉。`mineru-howto` 类把它
+		// 改成 `pre-line`。两条路径都要加，否则两边观感不一致。
+		const hintSetting = new Setting(containerEl)
 			.setName(t('settingsHintTitle'))
 			.setDesc(t('settingsHintBody'));
+		hintSetting.descEl.addClass('mineru-howto');
 
 		// API Token
 		this.addTokenControls(
@@ -238,7 +258,32 @@ export class MinerUConverterSettingTab extends PluginSettingTab {
 				text.inputEl.type = 'password';
 				text.inputEl.autocomplete = 'off';
 				text.inputEl.spellcheck = false;
+				// 记住输入框，后面「显示 / 隐藏」按钮要改它的 type。
+				this.tokenInputEl = text.inputEl;
 			})
+			// 显示 / 隐藏 Token。
+			//
+			// Token 是 51 个字符的密钥，默认全部显示成圆点。用户唯一能确认
+			//「我粘贴对了没有」的办法是数星星 —— 而粘贴时多一个空格、
+			//少一个字符都会导致 401，而错误信息只说「Token 无效」，
+			//不会说「你多粘了一个空格」。
+			//
+			// 所以给它一个眼睛按钮：点一下看清原文，再点一下藏回去。
+			.addButton((button) =>
+				button
+					.setIcon('eye')
+					.setTooltip(t('settingsShowToken'))
+					.onClick(() => {
+						const input = this.tokenInputEl;
+						if (!input) return;
+						const reveal = input.type === 'password';
+						input.type = reveal ? 'text' : 'password';
+						button.setIcon(reveal ? 'eye-off' : 'eye');
+						button.setTooltip(
+							reveal ? t('settingsHideToken') : t('settingsShowToken'),
+						);
+					}),
+			)
 			.addButton((button) =>
 				button
 					.setButtonText(t('settingsTestConnection'))

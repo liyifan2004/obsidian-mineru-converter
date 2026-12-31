@@ -98,10 +98,12 @@ export default {
 	settingsAutoSplitDesc:
 		'开启后：超过 200 页的 PDF 会按每 200 页自动拆分、逐部分提交解析，再把各部分合并回一个 Markdown 文件（图片统一放进同一个 images/ 目录）。合并结果与未拆分时看起来完全一致。关闭后，超过 200 页的 PDF 会直接报错。',
 	settingsTestConnection: '测试连接',
+	settingsShowToken: '显示 Token',
+	settingsHideToken: '隐藏 Token',
 	settingsTestOk: 'Token 看起来有效。',
 	settingsHintTitle: '使用说明',
 	settingsHintBody:
-		'1. 填入 Token 并点击「测试连接」。\n2. 在文件浏览器中右键任意支持的文件（PDF / Word / PPT / Excel / 图片）。\n3. 选择「通过 MinerU 转换为 Markdown」。\n4. 新生成的 .md 文件会出现在原文件旁；完成后会询问是否打开。',
+		'1. 填入 Token 并点击「测试连接」。\n2. 在文件浏览器中右键任意支持的文件（PDF / Word / PPT / Excel / 图片）。\n3. 选择「通过 MinerU 转换为 Markdown」。\n4. 新生成的 .md 文件会出现在原文件旁；转换完成后点「打开 Markdown」打开它。',
 
 	// 模型选项
 	modelVlm: 'vlm（推荐）',
@@ -129,6 +131,9 @@ export default {
 	apiErr60009: 'MinerU 任务队列已满，请稍候再试。',
 	apiErr60018: '已达每日配额上限（1000 页），请明天再试。',
 	apiErrRateLimit: '触发速率限制（HTTP 429）次数过多，请稍等几分钟后再试。',
+	apiErrRequestTimeout: '服务器长时间没有响应，请检查网络连接后重试。',
+	apiErrPollEmpty: '服务器没有返回任务状态，这个任务可能已经不存在，请重新尝试。',
+	apiErrPollTimeout: '解析耗时过长，已中止。请重试，或手动拆分文档。',
 	apiErrGeneric: (code: string | number, msg: string) =>
 		`MinerU 接口错误 [${code}]：${msg}`,
 };

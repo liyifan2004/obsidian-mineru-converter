@@ -20,6 +20,17 @@ import { fileURLToPath } from 'node:url';
 const testDir = dirname(fileURLToPath(import.meta.url));
 const outDir = join(testDir, '.build');
 
+/**
+ * `obsidian` 模块在 Node 里不存在（它是 Obsidian 注入给插件的全局）。
+ * 需要碰 UI 的验证脚本导入 `test/mocks/obsidian.ts` 代替它。
+ *
+ * 用 esbuild 的 alias 把所有 `from 'obsidian'` 指向那个桩 ——
+ * 比在每个脚本里手写 import map 干净，也比在脚本里逐个 mock 类可靠。
+ */
+const obsidianAlias = {
+	obsidian: join(testDir, 'mocks', 'obsidian.ts'),
+};
+
 const argv = process.argv.slice(2);
 const sepIndex = argv.indexOf('--');
 const forwardArgs = sepIndex >= 0 ? argv.slice(sepIndex + 1) : [];
@@ -52,6 +63,7 @@ for (const name of tests) {
 		format: 'esm',
 		target: 'node22',
 		logLevel: 'warning',
+		alias: obsidianAlias,
 	});
 
 	const code = await new Promise((res) => {

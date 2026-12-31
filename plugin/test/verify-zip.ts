@@ -30,8 +30,8 @@ const out = extractFromZip(
 check('extracts full.md', out !== null);
 check('md text intact', out?.mdContent === '# Hello\n\n![](images/abc.jpg)');
 check('2 images collected', out?.images.size === 2, `got ${out?.images.size}`);
-check('key normalized to "abc.jpg"', out?.images.has('abc.jpg'));
-check('nested key kept "sub/deep.png"', out?.images.has('sub/deep.png'));
+check('key normalized to "abc.jpg"', out?.images.has('abc.jpg') ?? false);
+check('nested key kept "sub/deep.png"', out?.images.has('sub/deep.png') ?? false);
 const img = out?.images.get('abc.jpg');
 check(
 	'image bytes intact',
