@@ -33,7 +33,7 @@ export default defineConfig([
 			'version-sync.d.mts',
 		],
 	},
-	...obsidianmd.configs.recommended,
+	...obsidianmd.configs.recommendedWithLocalesEn,
 	{
 		// Type-aware rules need the program; projectService lets the parser
 		// pick the right tsconfig per file automatically.
@@ -43,6 +43,35 @@ export default defineConfig([
 				projectService: true,
 				tsconfigRootDir: import.meta.dirname,
 			},
+		},
+	},
+	{
+		// 英文 locale 的 sentence-case 规则（recommendedWithLocalesEn）。
+		// ignoreWords 保留产品名与 Obsidian 菜单路径的真实大小写；
+		// ignoreRegex 放行本身就是小写标识符的选项标签（模型名 / 语言码）。
+		files: ['src/i18n/locale/en.ts'],
+		rules: {
+			'obsidianmd/ui/sentence-case-locale-module': [
+				'warn',
+				{
+					ignoreWords: [
+						'MinerU',
+						'Converter',
+						'Settings',
+						'Community',
+						'Word',
+						'Excel',
+						'Python',
+						'vlm',
+						'pipeline',
+					],
+					ignoreRegex: [
+						'^vlm \\(recommended\\)$',
+						'^pipeline \\(default\\)$',
+						'^(ch|en|ch_server|japan|korean|latin|chinese_cht) — ',
+					],
+				},
+			],
 		},
 	},
 ]);

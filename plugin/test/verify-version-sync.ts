@@ -186,6 +186,17 @@ check(
 		diskManifest.minAppVersion,
 );
 
+// 仓库根目录的 manifest.json / versions.json 是商店抓取的副本，必须与
+// plugin/ 内逐字节一致。之前只有 npm run build 顺手复制，CI 不校验。
+check(
+	'root manifest.json is byte-identical to plugin/manifest.json',
+	readFileSync('../manifest.json', 'utf8') === readFileSync('manifest.json', 'utf8'),
+);
+check(
+	'root versions.json is byte-identical to plugin/versions.json',
+	readFileSync('../versions.json', 'utf8') === readFileSync('versions.json', 'utf8'),
+);
+
 if (failures > 0) {
 	console.log(`\n${failures} check(s) failed.`);
 	process.exit(1);

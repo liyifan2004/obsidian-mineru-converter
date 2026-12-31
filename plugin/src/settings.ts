@@ -33,18 +33,21 @@ export const DEFAULT_SETTINGS: MinerUConverterSettings = {
 };
 
 /**
- * Settings tab with two renderers over one schema:
- *
- *   - {@link getSettingDefinitions} — declarative API used by Obsidian 1.13+.
- *     Renders the settings and indexes them in the settings search. Values are
- *     bound to `plugin.settings` through getControlValue/setControlValue.
- *   - {@link display} — imperative fallback for Obsidian 1.5–1.12 (this
- *     plugin's minAppVersion), where the declarative API doesn't exist.
- *
- * On 1.13+ Obsidian bypasses display() entirely once getSettingDefinitions()
- * is present, so both can coexist without double rendering.
+ * Settings tab rendered through the declarative API ({@link getSettingDefinitions}),
+ * available on Obsidian 1.13+ (this plugin's minAppVersion). Obsidian renders
+ * the rows and indexes them in settings search; values are bound to
+ * `plugin.settings` through getControlValue/setControlValue. Custom rows use
+ * the `render` hook.
  */
 export class MinerUConverterSettingTab extends PluginSettingTab {
+	/**
+	 * Token 输入框的元素。
+	 *
+	 * 「显示 / 隐藏」按钮需要改它的 `type` —— Obsidian 的 `TextComponent`
+	 * 没有提供这个开关，只能自己记住这个元素。
+	 */
+	private tokenInputEl: HTMLInputElement | undefined;
+
 	constructor(app: App, private readonly plugin: MinerUConverterPlugin) {
 		super(app, plugin);
 	}
@@ -60,6 +63,12 @@ export class MinerUConverterSettingTab extends PluginSettingTab {
 						name: t('settingsHintTitle'),
 						desc: t('settingsHintBody'),
 						searchable: false,
+						// 说明是 4 条编号步骤，每条要占一行 —— Obsidian 的描述区
+						// 默认 `white-space: normal`，换行会被折掉。
+						// `mineru-howto` 类把它改成 `pre-line`。
+						render: (setting: Setting) => {
+							setting.descEl.addClass('mineru-howto');
+						},
 					},
 					{
 						name: t('settingsTokenName'),
@@ -127,103 +136,7 @@ export class MinerUConverterSettingTab extends PluginSettingTab {
 		await this.plugin.saveSettings();
 	}
 
-	display(): void {
-		const { containerEl } = this;
-		containerEl.empty();
-
-		// Heading
-		new Setting(containerEl)
-			.setName(t('settingsSection'))
-			.setHeading();
-
-		// How-to hint
-		new Setting(containerEl)
-			.setName(t('settingsHintTitle'))
-			.setDesc(t('settingsHintBody'));
-
-		// API Token
-		this.addTokenControls(
-			new Setting(containerEl)
-				.setName(t('settingsTokenName'))
-				.setDesc(t('settingsTokenDesc')),
-		);
-
-		// Model version
-		new Setting(containerEl)
-			.setName(t('settingsModelName'))
-			.setDesc(t('settingsModelDesc'))
-			.addDropdown((dd) =>
-				dd
-					.addOption('vlm', t('modelVlm'))
-					.addOption('pipeline', t('modelPipeline'))
-					.addOption('MinerU-HTML', t('modelHtml'))
-					.setValue(this.plugin.settings.modelVersion)
-					.onChange(async (value) => {
-						this.plugin.settings.modelVersion = value as ModelVersion;
-						await this.plugin.saveSettings();
-					}),
-			);
-
-		// Language
-		new Setting(containerEl)
-			.setName(t('settingsLanguageName'))
-			.setDesc(t('settingsLanguageDesc'))
-			.addDropdown((dd) => {
-				dd.addOption('ch', t('langCh'))
-					.addOption('en', t('langEn'))
-					.addOption('ch_server', t('langChServer'))
-					.addOption('japan', t('langJapan'))
-					.addOption('korean', t('langKorean'))
-					.addOption('latin', t('langLatin'))
-					.addOption('chinese_cht', t('langChineseCht'))
-					.setValue(this.plugin.settings.language)
-					.onChange(async (value) => {
-						this.plugin.settings.language = value;
-						await this.plugin.saveSettings();
-					});
-			});
-
-		// Formula
-		new Setting(containerEl)
-			.setName(t('settingsFormulaName'))
-			.setDesc(t('settingsFormulaDesc'))
-			.addToggle((tg) =>
-				tg
-					.setValue(this.plugin.settings.enableFormula)
-					.onChange(async (value) => {
-						this.plugin.settings.enableFormula = value;
-						await this.plugin.saveSettings();
-					}),
-			);
-
-		// Table
-		new Setting(containerEl)
-			.setName(t('settingsTableName'))
-			.setDesc(t('settingsTableDesc'))
-			.addToggle((tg) =>
-				tg
-					.setValue(this.plugin.settings.enableTable)
-					.onChange(async (value) => {
-						this.plugin.settings.enableTable = value;
-						await this.plugin.saveSettings();
-					}),
-			);
-
-		// Auto-split oversized PDFs
-		new Setting(containerEl)
-			.setName(t('settingsAutoSplitName'))
-			.setDesc(t('settingsAutoSplitDesc'))
-			.addToggle((tg) =>
-				tg
-					.setValue(this.plugin.settings.autoSplitLargePdf)
-					.onChange(async (value) => {
-						this.plugin.settings.autoSplitLargePdf = value;
-						await this.plugin.saveSettings();
-					}),
-			);
-	}
-
-	/** Token input + "Test connection" button. Shared by both render paths. */
+	/** Token input + show/hide button + "Test connection" button. */
 	private addTokenControls(setting: Setting): void {
 		setting
 			.addText((text) => {
@@ -238,13 +151,41 @@ export class MinerUConverterSettingTab extends PluginSettingTab {
 				text.inputEl.type = 'password';
 				text.inputEl.autocomplete = 'off';
 				text.inputEl.spellcheck = false;
+				// 记住输入框，后面「显示 / 隐藏」按钮要改它的 type。
+				this.tokenInputEl = text.inputEl;
+			})
+			// 显示 / 隐藏 Token。
+			//
+			// Token 是 51 个字符的密钥，默认全部显示成圆点。用户唯一能确认
+			//「我粘贴对了没有」的办法是数星星 —— 而粘贴时多一个空格、
+			//少一个字符都会导致 401，而错误信息只说「Token 无效」，
+			//不会说「你多粘了一个空格」。
+			//
+			// 所以给它一个眼睛按钮：点一下看清原文，再点一下藏回去。
+			.addButton((button) => {
+				button.buttonEl.setAttribute('aria-pressed', 'false');
+				button
+					.setIcon('eye')
+					.setTooltip(t('settingsShowToken'))
+					.onClick(() => {
+						const input = this.tokenInputEl;
+						if (!input) return;
+						const reveal = input.type === 'password';
+						input.type = reveal ? 'text' : 'password';
+						button.setIcon(reveal ? 'eye-off' : 'eye');
+						button.buttonEl.setAttribute('aria-pressed', String(reveal));
+						button.setTooltip(
+							reveal ? t('settingsHideToken') : t('settingsShowToken'),
+						);
+					});
 			})
 			.addButton((button) =>
 				button
 					.setButtonText(t('settingsTestConnection'))
 					.onClick(async () => {
 						if (!this.plugin.settings.apiToken) {
-							new Notice(t('noApiToken'));
+							new Notice(t('tokenRequired'));
+							this.tokenInputEl?.focus();
 							return;
 						}
 						button.setDisabled(true);

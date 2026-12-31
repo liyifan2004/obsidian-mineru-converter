@@ -74,6 +74,60 @@ export const HTTP_429_RETRY_MS = 65_000;
  */
 export const HTTP_429_MAX_RETRIES = 5;
 
+/**
+ * Per-request timeout (ms).
+ *
+ * Obsidian 的 `requestUrl` **没有** timeout 参数（`RequestUrlParam` 里只有
+ * url / method / contentType / body / headers / throw），也没有 signal。
+ * 所以一次请求挂死时，插件会永远停在那个相位 —— 用户看到的是
+ * 「MinerU 解析中」转圈，实际上什么都没发生。
+ *
+ * 上传 200 MB 文件尤其危险：服务端不回，插件就永远挂着。
+ *
+ * 这里用 `Promise.race` 兜一层：超时后抛 `MinerUError('request-timeout')`，
+ * 走的是和其它错误一样的通路（进度模态框会显示失败原因）。
+ */
+export const REQUEST_TIMEOUT_MS = 5 * 60 * 1000; // 5 minutes
+
+/**
+ * Minimum upload throughput (bytes per millisecond) the upload timeout budget
+ * assumes.
+ *
+ * 0.3 MB/s = 0.3 * 1024 * 1024 / 1000 ≈ 314 B/ms. It is deliberately slow:
+ * a 200 MB upload at this speed needs ~11 minutes. The fixed 5-minute request
+ * timeout would cut every upload above ~0.68 MB/s off mid-transfer — turning
+ * "slow but succeeds" into "always fails".
+ */
+export const UPLOAD_MIN_BYTES_PER_MS = (0.3 * 1024 * 1024) / 1000;
+
+/** Extra fixed allowance for connection setup and server-side finalisation. */
+export const UPLOAD_TIMEOUT_OVERHEAD_MS = 60 * 1000;
+
+/**
+ * Timeout budget for one upload of `sizeBytes`.
+ *
+ * Uploads are bounded by bytes, not by a fixed wall-clock window: a fixed
+ * 5-minute budget silently fails on slow connections. Never shorter than
+ * {@link REQUEST_TIMEOUT_MS}, so fast small uploads keep the normal guard.
+ */
+export function uploadTimeoutMs(sizeBytes: number): number {
+	const transferMs = Math.ceil(sizeBytes / UPLOAD_MIN_BYTES_PER_MS);
+	return Math.max(REQUEST_TIMEOUT_MS, transferMs + UPLOAD_TIMEOUT_OVERHEAD_MS);
+}
+
+/**
+ * 连续多少次轮询拿到空结果就判定异常。
+ *
+ * 服务端刚建好 batch 时可能还没调度，返回的 `extract_result` 是空数组 ——
+ * 这是**正常**的。但如果连续很多次都是空的，说明这个 batch 根本不存在
+ * （token 权限不对、batch id 失效、服务端异常）。
+ *
+ * 没有这个保护，循环会一直空转到 `MAX_POLL_TIME_MS`（2 小时）才抛超时 ——
+ * 用户看到的是「0/1 done，已经过了 xx 分钟」，跟「正常排队」长得一模一样，
+ * 分不出到底该不该继续等。
+ */
+export const MAX_EMPTY_POLLS = 8;
+
 /** Plugin command IDs (kept stable, never rename after release). */
 export const COMMAND_ID_CONVERT_FILE = 'mineru-convert-file';
 

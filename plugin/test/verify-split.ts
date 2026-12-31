@@ -19,6 +19,7 @@ import { PDFDocument, PDFRawStream, PDFArray, PDFRef, StandardFonts, rgb, decode
 import type PDFStream from 'pdf-lib/cjs/core/objects/PDFStream';
 import { planPdf, PdfSplitError } from '../src/utils/pdfSplitter';
 import { mergeChunkResults } from '../src/conversion/mergeResults';
+import { MAX_PAGES_PER_PDF } from '../src/utils/constants';
 
 // Node shim: pdfSplitter calls `window.setTimeout` (Obsidian popout-window
 // guideline). Outside a DOM we alias `window` to globalThis so the yield-to-UI
@@ -98,7 +99,7 @@ async function main(): Promise<void> {
 	const originalDoc = await PDFDocument.load(original);
 	const originalContent = Array.from({ length: 450 }, (_, i) => pageContent(originalDoc, i));
 
-	const plan = await planPdf(original, { maxPages: 200 });
+	const plan = await planPdf(original, { maxPages: MAX_PAGES_PER_PDF });
 	check('pageCount detected', plan.pageCount === 450, `got ${plan.pageCount}`);
 	check('split into 3 parts', plan.parts.length === 3, `got ${plan.parts.length}`);
 	check(
@@ -154,12 +155,12 @@ async function main(): Promise<void> {
 
 	console.log('\n[3] boundary cases');
 	const exactly200 = await buildPdf(200);
-	const plan200 = await planPdf(exactly200, { maxPages: 200 });
+	const plan200 = await planPdf(exactly200, { maxPages: MAX_PAGES_PER_PDF });
 	check('200 pages -> single part', plan200.parts.length === 1);
 	check('single part reuses the ORIGINAL buffer (no re-encode)', plan200.parts[0]?.bytes === exactly200);
 
 	const pages201 = await buildPdf(201);
-	const plan201 = await planPdf(pages201, { maxPages: 200 });
+	const plan201 = await planPdf(pages201, { maxPages: MAX_PAGES_PER_PDF });
 	check('201 pages -> 2 parts', plan201.parts.length === 2, `got ${plan201.parts.length}`);
 	check(
 		'second part holds the single page 201',
@@ -190,7 +191,7 @@ async function main(): Promise<void> {
 
 	console.log('\n[5] unreadable input');
 	try {
-		await planPdf(new Uint8Array([1, 2, 3, 4, 5]).buffer, { maxPages: 200 });
+		await planPdf(new Uint8Array([1, 2, 3, 4, 5]).buffer, { maxPages: MAX_PAGES_PER_PDF });
 		check('garbage raises PdfSplitError', false, 'no throw');
 	} catch (e) {
 		check('garbage raises PdfSplitError', e instanceof PdfSplitError && e.kind === 'unreadable', String(e));
@@ -222,7 +223,7 @@ async function checkRealFile(path: string): Promise<void> {
 	console.log(`  size: ${(bytes.byteLength / 1024 / 1024).toFixed(1)} MB`);
 	const started = Date.now();
 	try {
-		const plan = await planPdf(bytes, { maxPages: 200 });
+		const plan = await planPdf(bytes, { maxPages: MAX_PAGES_PER_PDF });
 		console.log(
 			`  pages: ${plan.pageCount}, parts: ${plan.parts.length}, planned in ${Date.now() - started} ms`,
 		);

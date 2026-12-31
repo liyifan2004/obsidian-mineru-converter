@@ -4,7 +4,7 @@ MinerU Converter 插件的长期维护依据。记录源码**实际提供**的�
 
 - 维护规则：每次改代码后必须同步本文件；功能 ID 保持稳定；只有实际执行过的验证才能标记为"已验证"。
 - 事实来源：`plugin/src/**`、`plugin/manifest.json`、构建与 lint 结果。文档（README、03-规划）只作参考，与源码冲突时以源码为准。
-- 核对日期：2026-10-23（基于 v0.3.3 / commit 95a13fa）。同日完成首批修复（F-007、F-008、F-010、F-011、F-017、F-018 等），改动见 `CHANGELOG_DEV.md`，**尚未提交**。
+- 核对日期：2026-12-31（基于 v0.3.6）。本轮完成 Wave 1 加固：最低 Obsidian 1.13.0、设置页仅声明式、官方 ConfirmationModal、并发去重、进度无障碍、网络超时/空轮询防线、Token 明文存储说明；改动见 `CHANGELOG_DEV.md`。
 
 ## 状态定义
 
@@ -23,15 +23,15 @@ MinerU Converter 插件的长期维护依据。记录源码**实际提供**的�
 | F-001 | 右键菜单转换入口 | 已实现 | 低 |
 | F-002 | 命令面板转换入口 | 已实现 | 低 |
 | F-003 | 文件类型支持判定 | 已实现 | 低 |
-| F-004 | 同名 .md 冲突处理 | 已实现 | 低 |
+| F-004 | 同名 .md 冲突处理（官方 ConfirmationModal，默认焦点在取消） | 已实现 | 低 |
 | F-005 | 单文件转换流水线 | 已实现 | 中 |
-| F-006 | 进度展示（相位/分片/进度条） | 已实现 | 低 |
+| F-006 | 进度展示（相位/分片/进度条，含 aria-live / progressbar） | 已实现 | 低 |
 | F-007 | 完成/失败/取消后的操作按钮 | 已实现（本轮修复回归） | 低 |
 | F-008 | 后台运行与完成通知 | 已实现（本轮改通知按钮） | 低 |
 | F-009 | 超 200 页 PDF 自动拆分与合并 | 已实现 + 已验证 | 中 |
 | F-010 | HTML 文件与模型匹配 | 已实现（本轮自动切模型） | 低 |
 | F-011 | 文件大小预检（200 MB） | 已实现（本轮） | 低 |
-| F-012 | API Token 设置与连通性测试 | 已实现 | 中 |
+| F-012 | API Token 设置与连通性测试（显示/隐藏按钮 + 明文存储说明） | 已实现 | 中 |
 | F-013 | 解析参数设置 | 已实现 | 低 |
 | F-014 | 界面多语言（en / zh-cn） | 已实现 | 低 |
 | F-015 | 图片提取与 images/ 写入 | 已实现 | 中 |
@@ -329,7 +329,8 @@ flowchart TD
 | PDF 拆分/合并（F-009） | `plugin/test/verify-split.ts`（18 项断言，含逐页比对解码内容流字节、边界 200/201 页、图片去重改名） | **已验证**：`npm test` 2026-10-23 全通过 |
 | ZIP 解压（F-015） | `plugin/test/verify-zip.ts`（7 项断言） | **已验证**：同上 |
 | ZIP 路径穿越防护（O-001） | `plugin/test/verify-zip.ts`（+12 项断言：恶意 ZIP 条目被丢弃、`safeImageKey` 各类输入） | **已验证**：2026-11-03 全通过 |
-| 测试入口 | `plugin/test/run.mjs`（esbuild 打包后跑 node）+ `npm test` | 已实现；测试文件不进 `npm run build` 的 tsc 检查范围 |
+| 测试入口 | `plugin/test/run.mjs`（esbuild 打包后跑 node）+ `npm test` | 已实现；`npm test` 先跑 `tsc -p tsconfig.test.json`（含 `test/**`） |
 | 类型 / lint | `tsc -noEmit` + eslint-obsidianmd | 每次构建自动执行，当前 0 错 0 警 |
-| UI 流程（F-001/004/006/007/008） | 无 | **未验证**（需真实 Obsidian） |
-| 网络流水线（F-005/012/017） | 无（无 mock） | **未验证** |
+| UI 流程（F-001/006/007/008） | `verify-settings-parity.ts`（设置页 7 行、控件、eye 按钮 aria-pressed、双语）、`verify-conflict-modal.ts`（默认焦点在取消、覆盖后果文案） | 已实现；`verify-settings-parity` / `verify-conflict-modal` 已验证 |
+| UI 流程（F-001/007/008 模态框实机） | 无 | **未验证**（需真实 Obsidian） |
+| 网络流水线（F-005/012/017） | `verify-network-guards.ts`（超时常量、上传超时按体积、空轮询上限） | 已验证（离线桩） |
