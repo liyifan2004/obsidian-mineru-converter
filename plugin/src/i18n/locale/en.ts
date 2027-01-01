@@ -12,7 +12,7 @@ export default {
 	// Errors / notices
 	noApiToken: 'MinerU: API token is not set.',
 	openSettings: 'Open settings',
-	tokenRequired: 'MinerU: paste your API token first.',
+	tokenRequired: 'Paste your API token first.',
 	alreadyConverting: (fileName: string) =>
 		`MinerU: ${fileName} is already being converted.`,
 	fileNotFound: 'MinerU: file not found — has it been deleted?',
@@ -76,11 +76,11 @@ export default {
 	progressPartDone: (index: number, total: number) =>
 		`Part ${index}/${total} done, continuing…`,
 	progressSaving: 'Saving Markdown to vault…',
-	progressDone: (mdPath: string) => `Done! Saved as ${mdPath}`,
+	progressDone: (mdPath: string) => `Saved as ${mdPath}`,
 	progressDoneMerged: (mdPath: string, parts: number) =>
-		`Done! Merged ${parts} parts and saved as ${mdPath}`,
+		`Merged ${parts} parts and saved as ${mdPath}`,
 	progressFailedTitle: 'Conversion failed',
-	progressCancelled: 'Cancelled — no files were written.',
+	progressCancelledDetail: 'No files were written.',
 	progressCancel: 'Cancel',
 	progressCancelling: 'Cancelling…',
 	progressCancelConfirmTitle: 'Abort conversion?',
@@ -155,6 +155,7 @@ export default {
 	failureNextFollowHint: 'Follow the hint above, then click retry.',
 
 	// Settings
+	settingsSection: 'Conversion',
 	settingsTokenName: 'API token',
 	settingsTokenDescPrefix: 'Get your token at ',
 	settingsTokenDescSuffix: " — saved in plain text in this vault's data.json.",

@@ -39,15 +39,7 @@ class ActionConfirmModal extends ConfirmationModal {
 		titleEl.setText(this.options.title);
 		contentEl.createEl('p', { text: this.options.description });
 
-		this.addButton((btn) => {
-			// 先图标后文案，与 ConflictModal 保持一致（避免图标调用覆盖文案）。
-			if (this.options.destructive) btn.setDestructive();
-			if (this.options.icon) btn.setIcon(this.options.icon);
-			btn.setButtonText(this.options.confirmLabel).onClick(() => {
-				this.resolve(true);
-			});
-		});
-
+		// 取消在左（默认焦点），确认 / 危险动作放最右。
 		this.addButton((btn) => {
 			btn
 				.setCancel()
@@ -56,6 +48,15 @@ class ActionConfirmModal extends ConfirmationModal {
 				.onClick(() => {
 					this.resolve(false);
 				});
+		});
+
+		this.addButton((btn) => {
+			// 先图标后文案，与 ConflictModal 保持一致（避免图标调用覆盖文案）。
+			if (this.options.destructive) btn.setDestructive();
+			if (this.options.icon) btn.setIcon(this.options.icon);
+			btn.setButtonText(this.options.confirmLabel).onClick(() => {
+				this.resolve(true);
+			});
 		});
 	}
 

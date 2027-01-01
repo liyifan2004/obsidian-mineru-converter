@@ -55,14 +55,15 @@ class ConflictModal extends ConfirmationModal {
 		const code = target.createEl('code', { cls: 'mineru-conflict-path' });
 		code.setText(this.mdPath);
 
+		// 按钮顺序：取消 / 跳过，不转换 / 覆盖现有文件（危险动作放最右），
+		// 默认焦点落在取消上（误按回车不会覆盖）。
 		this.addButton((btn) => {
-			// 先 setIcon 再 setButtonText：与 Obsidian 1.13 的按钮组件行为一致。
 			btn
-				.setDestructive()
-				.setIcon('triangle-alert')
-				.setButtonText(t('conflictOverwrite'))
+				.setCancel()
+				.setInitialFocus()
+				.setButtonText(t('conflictCancel'))
 				.onClick(() => {
-					this.resolve('overwrite');
+					this.resolve('cancel');
 				});
 		});
 
@@ -73,12 +74,13 @@ class ConflictModal extends ConfirmationModal {
 		});
 
 		this.addButton((btn) => {
+			// 先 setIcon 再 setButtonText：与 Obsidian 1.13 的按钮组件行为一致。
 			btn
-				.setCancel()
-				.setInitialFocus()
-				.setButtonText(t('conflictCancel'))
+				.setDestructive()
+				.setIcon('triangle-alert')
+				.setButtonText(t('conflictOverwrite'))
 				.onClick(() => {
-					this.resolve('cancel');
+					this.resolve('overwrite');
 				});
 		});
 	}

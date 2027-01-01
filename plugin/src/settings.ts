@@ -42,13 +42,13 @@ export const DEFAULT_SETTINGS: MinerUConverterSettings = {
  * `plugin.settings` through getControlValue/setControlValue. Custom rows use
  * the `render` hook.
  *
- * 单分组（文档转换）且按官方规则不加分组标题。
+ * 单分组（文档转换）带分组标题「文档转换 / Conversion」（不含插件名）。
  */
 export class MinerUConverterSettingTab extends PluginSettingTab {
 	/** Token 输入框 —— 显示 / 隐藏、复制、聚焦都要改它。 */
 	private tokenInputEl: HTMLInputElement | undefined;
-	/** Token 行本身 —— 在它下面显示原生内联校验错误。 */
-	private tokenSetting: Setting | undefined;
+	/** 紧贴输入框下方的左对齐字段级错误行。 */
+	private tokenErrorEl: HTMLDivElement | undefined;
 	private eyeButton: ExtraButtonComponent | undefined;
 	private copyButton: ExtraButtonComponent | undefined;
 	private tokenRevealed = false;
@@ -61,6 +61,7 @@ export class MinerUConverterSettingTab extends PluginSettingTab {
 		return [
 			{
 				type: 'group',
+				heading: t('settingsSection'),
 				cls: 'mineru-settings-group',
 				items: [
 					{
@@ -199,7 +200,6 @@ export class MinerUConverterSettingTab extends PluginSettingTab {
 
 	/** Token input + reveal + copy + "Test connection" button. */
 	private addTokenControls(setting: Setting): void {
-		this.tokenSetting = setting;
 		this.tokenRevealed = false;
 
 		// 固定为整行展开布局：输入框占满卡片宽度、按钮组在下一行，掩码 / 明文
@@ -231,6 +231,14 @@ export class MinerUConverterSettingTab extends PluginSettingTab {
 			input.setAttribute('aria-invalid', 'false');
 			this.tokenInputEl = input;
 		});
+
+		// 字段级错误紧贴输入框下方、左对齐（native Setting.setErrorMessage 会把
+		// 错误排到整行末尾并右对齐，不像字段级提示）。
+		this.tokenErrorEl = setting.controlEl.createDiv({
+			cls: 'mineru-token-error',
+			attr: { role: 'alert', 'aria-live': 'polite' },
+		});
+		this.tokenErrorEl.addClass('mineru-hidden');
 
 		// 显示 / 隐藏 Token（原生 clickable-icon 次要按钮）。
 		setting.addExtraButton((button) => {
@@ -351,10 +359,9 @@ export class MinerUConverterSettingTab extends PluginSettingTab {
 		this.copyButton?.setDisabled(!hasToken);
 	}
 
-	/** 内联校验错误：原生 `Setting.setErrorMessage` + 输入框 is-invalid 状态。 */
+	/** 字段级校验错误：紧贴输入框下方左对齐，同时给输入框 is-invalid 状态。 */
 	private showTokenError(message: string | null): void {
 		const input = this.tokenInputEl;
-		this.tokenSetting?.setErrorMessage(message);
 		if (message) {
 			input?.addClass('is-invalid');
 			input?.setAttribute('aria-invalid', 'true');
@@ -362,5 +369,7 @@ export class MinerUConverterSettingTab extends PluginSettingTab {
 			input?.removeClass('is-invalid');
 			input?.setAttribute('aria-invalid', 'false');
 		}
+		this.tokenErrorEl?.setText(message ?? '');
+		this.tokenErrorEl?.toggleClass('mineru-hidden', !message);
 	}
 }

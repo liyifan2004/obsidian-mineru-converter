@@ -372,10 +372,13 @@ const OK_RESULT: ExtractedResult = { mdContent: '# hi', images: new Map() };
 		modal2.titleEl.textContent,
 	);
 	check(
-		'取消态在弹窗内显示「已取消，没有写入任何文件」',
+		'取消态在弹窗内显示「没有写入任何文件」（标题已是「已取消」，不重复）',
 		collectVisibleContent(modal2.contentEl).some((v) =>
-			v.includes(t('progressCancelled')),
-		),
+			v.includes(t('progressCancelledDetail')),
+		) &&
+			!collectVisibleContent(modal2.contentEl).some((v) =>
+				v.includes(t('progressCancelledDetail').slice(0, 3) + '，'),
+			),
 		collectVisibleContent(modal2.contentEl).join(' | '),
 	);
 	check(
@@ -451,6 +454,13 @@ const OK_RESULT: ExtractedResult = { mdContent: '# hi', images: new Map() };
 		'失败态标题改为「转换失败」而不是「MinerU 转换中」',
 		modal.titleEl.textContent === t('progressTitleFailed'),
 		modal.titleEl.textContent,
+	);
+	check(
+		'「转换失败」不在标题与状态横幅重复出现（Y2）',
+		!collectVisibleContent(modal.contentEl).some(
+			(v) => v === `div|${t('progressTitleFailed')}`,
+		),
+		collectVisibleContent(modal.contentEl).join(' | '),
 	);
 	check(
 		'失败态在步骤条上标出失败位（is-failed）',

@@ -76,6 +76,13 @@ for (const lang of ['zh-cn', 'en'] as const) {
 	check(`${lang}: 有破坏性覆盖按钮`, overwrite !== undefined);
 	check(`${lang}: 有取消按钮`, cancel !== undefined);
 	check(
+		`${lang}: 按钮顺序为 取消 / 跳过 / 覆盖（危险动作最右，Y7）`,
+		modal.buttons.length === 3 &&
+			modal.buttons[0]?.cancel === true &&
+			modal.buttons[2]?.destructive === true,
+		JSON.stringify(modal.buttons.map((b) => ({ text: b.text, cancel: b.cancel, destructive: b.destructive }))),
+	);
+	check(
 		`${lang}: 默认焦点在取消按钮上`,
 		cancel?.initialFocus === true && overwrite?.initialFocus !== true,
 		`cancel=${cancel?.initialFocus} overwrite=${overwrite?.initialFocus}`,

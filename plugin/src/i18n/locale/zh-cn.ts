@@ -12,7 +12,7 @@ export default {
 	// 错误 / 提示
 	noApiToken: 'MinerU：尚未填写 API Token。',
 	openSettings: '打开设置',
-	tokenRequired: 'MinerU：请先填入 API Token。',
+	tokenRequired: '请先填入 API Token。',
 	alreadyConverting: (fileName: string) => `MinerU：${fileName} 正在转换中。`,
 	fileNotFound: 'MinerU：文件未找到，可能已被删除。',
 	fileTooLarge: (sizeMB: string) =>
@@ -74,11 +74,11 @@ export default {
 	progressPartDone: (index: number, total: number) =>
 		`第 ${index}/${total} 部分完成，继续下一部分…`,
 	progressSaving: '正在保存到知识库…',
-	progressDone: (mdPath: string) => `完成！已保存为 ${mdPath}`,
+	progressDone: (mdPath: string) => `已保存为 ${mdPath}`,
 	progressDoneMerged: (mdPath: string, parts: number) =>
-		`完成！已把 ${parts} 部分合并并保存为 ${mdPath}`,
+		`已把 ${parts} 部分合并并保存为 ${mdPath}`,
 	progressFailedTitle: '转换失败',
-	progressCancelled: '已取消，没有写入任何文件。',
+	progressCancelledDetail: '没有写入任何文件。',
 	progressCancel: '取消',
 	progressCancelling: '正在取消…',
 	progressCancelConfirmTitle: '中止转换？',
@@ -148,6 +148,8 @@ export default {
 	failureNextFollowHint: '按上面的提示处理后，再点击「重试」。',
 
 	// 设置
+	// 分组标题**不能含插件名**（官方规则 no-problematic-settings-headings）。
+	settingsSection: '文档转换',
 	settingsTokenName: 'API Token',
 	settingsTokenDescPrefix: '在 ',
 	settingsTokenDescSuffix: ' 申请；Token 明文保存在本 Vault 的 data.json。',

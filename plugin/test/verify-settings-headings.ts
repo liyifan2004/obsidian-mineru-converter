@@ -52,33 +52,39 @@ const tab = new MinerUConverterSettingTab(
 );
 tab.containerEl = createContainerEl();
 
-const defs = tab.getSettingDefinitions() as unknown as DefinitionGroup[];
-const groups = defs.filter((d) => d.type === 'group' || d.type === 'list');
-const headings = groups
-	.map((g) => g.heading)
-	.filter((h): h is string => typeof h === 'string' && h.trim().length > 0);
+for (const [lang, expectedHeading] of [
+	['zh-cn', '文档转换'],
+	['en', 'Conversion'],
+] as const) {
+	__setLanguage(lang);
+	const defs = tab.getSettingDefinitions() as unknown as DefinitionGroup[];
+	const groups = defs.filter((d) => d.type === 'group' || d.type === 'list');
+	const headings = groups
+		.map((g) => g.heading)
+		.filter((h): h is string => typeof h === 'string' && h.trim().length > 0);
 
-check('设置页只有一个分组', groups.length === 1, `got ${groups.length}`);
-check(
-	'分组带 mineru-settings-group 类（窄窗下拉框规则用）',
-	groups[0]?.cls === 'mineru-settings-group',
-	`got ${JSON.stringify(groups[0]?.cls)}`,
-);
-check(
-	'单分组不带标题（官方规则 / Wave 2 裁定 S3）',
-	headings.length === 0,
-	`got ${JSON.stringify(headings)}`,
-);
-for (const heading of headings) {
+	check(`${lang}: 设置页只有一个分组`, groups.length === 1, `got ${groups.length}`);
 	check(
-		`分组标题「${heading}」不含插件名`,
-		!heading.toLowerCase().includes(PLUGIN_NAME.toLowerCase()),
+		`${lang}: 分组带 mineru-settings-group 类（窄窗下拉框规则用）`,
+		groups[0]?.cls === 'mineru-settings-group',
+		`got ${JSON.stringify(groups[0]?.cls)}`,
 	);
-	for (const banned of BANNED_WORDS) {
+	check(
+		`${lang}: 分组标题为「${expectedHeading}」（Y6）`,
+		headings.length === 1 && headings[0] === expectedHeading,
+		`got ${JSON.stringify(headings)}`,
+	);
+	for (const heading of headings) {
 		check(
-			`分组标题「${heading}」不含 ${banned.source}`,
-			!banned.test(heading),
+			`${lang}: 分组标题「${heading}」不含插件名`,
+			!heading.toLowerCase().includes(PLUGIN_NAME.toLowerCase()),
 		);
+		for (const banned of BANNED_WORDS) {
+			check(
+				`${lang}: 分组标题「${heading}」不含 ${banned.source}`,
+				!banned.test(heading),
+			);
+		}
 	}
 }
 

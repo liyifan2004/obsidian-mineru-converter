@@ -131,7 +131,10 @@ export class ProgressModal extends Modal {
 			attr: { role: 'status', 'aria-live': 'polite' },
 		});
 
-		this.failureEl = contentEl.createDiv({ cls: 'mineru-failure' });
+		this.failureEl = contentEl.createDiv({
+			cls: 'mineru-failure',
+			attr: { role: 'status', 'aria-live': 'polite' },
+		});
 		this.failureMessageEl = this.failureEl.createDiv({
 			cls: 'mineru-failure-message',
 		});
@@ -218,15 +221,16 @@ export class ProgressModal extends Modal {
 					? t('progressDoneMerged')(mdPath, s.mergedParts)
 					: t('progressDone')(mdPath),
 			);
-		} else if (failed) {
-			this.statusEl.addClass('is-error');
-			this.statusEl.setText(t('progressFailedTitle'));
 		} else if (cancelled) {
 			this.statusEl.addClass('is-warning');
-			this.statusEl.setText(t('progressCancelled'));
-		} else {
+			this.statusEl.setText(t('progressCancelledDetail'));
+		} else if (!failed) {
 			this.statusEl.setText(this.describeRunning(s));
 		}
+		// 失败态标题已是「转换失败」，隐藏重复的状态横幅；failureEl 以
+		// role=status 播报失败原因与下一步。
+		setShown(this.statusEl, !failed);
+		if (failed) this.statusEl.setText('');
 
 		const failure = failed ? s.failure : undefined;
 		setShown(this.failureEl, failure !== undefined);

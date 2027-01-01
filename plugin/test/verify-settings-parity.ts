@@ -138,6 +138,7 @@ function findElement(
 
 const EXPECTED = {
 	'zh-cn': {
+		heading: '文档转换',
 		names: [
 			'使用说明',
 			'API Token',
@@ -153,13 +154,14 @@ const EXPECTED = {
 		fillToken: '去填 Token',
 		copyToken: '复制 Token',
 		tokenPlaceholder: '粘贴 mineru.net 的 API Token',
-		tokenRequired: 'MinerU：请先填入 API Token。',
+		tokenRequired: '请先填入 API Token。',
 		hintMarker: '打开 Markdown',
 		howtoCommandMarker: '转换文件为 Markdown…',
 		tokenDescMarker: '明文',
 		securityNote: '同步到你不信任的位置',
 	},
 	en: {
+		heading: 'Conversion',
 		names: [
 			'How to use',
 			'API token',
@@ -175,7 +177,7 @@ const EXPECTED = {
 		fillToken: 'Fill in token',
 		copyToken: 'Copy token',
 		tokenPlaceholder: 'Paste your API token from mineru.net',
-		tokenRequired: 'MinerU: paste your API token first.',
+		tokenRequired: 'Paste your API token first.',
 		hintMarker: 'open Markdown',
 		howtoCommandMarker: 'convert a file to Markdown…',
 		tokenDescMarker: 'plain text',
@@ -192,8 +194,8 @@ for (const lang of ['zh-cn', 'en'] as const) {
 
 	// --- 分组与行 ---
 	check(
-		`${lang}: 只有一个分组且不加标题（官方规则 / Wave 2 裁定）`,
-		headings.length === 0,
+		`${lang}: 单分组带标题（Y6：不再是裸页面）`,
+		headings.length === 1 && headings[0] === expected.heading,
 		`got ${JSON.stringify(headings)}`,
 	);
 	check(`${lang}: 7 行设置齐全`, rows.length === 7, `got ${rows.length}`);
@@ -316,12 +318,41 @@ for (const lang of ['zh-cn', 'en'] as const) {
 		copy?.disabled === true,
 		`got ${JSON.stringify(copy?.disabled)}`,
 	);
+	const tokenErrorText = (): string => {
+		const rec = collectRecords(tokenRow.host.controlEl).find((r) =>
+			r.cls.includes('mineru-token-error'),
+		);
+		return rec?.text ?? '';
+	};
 	__createdNotices.length = 0;
 	await testBtn?.click?.();
 	check(
-		`${lang}: 空 Token 点测试连接 → 内联错误落在 Token 行（F6）`,
-		tokenRow.host.errorMessage === expected.tokenRequired,
+		`${lang}: 空 Token 点测试连接 → 自定义字段级错误落在输入框下方（F6 / Y3）`,
+		tokenErrorText() === expected.tokenRequired,
+		`got ${JSON.stringify(tokenErrorText())}`,
+	);
+	check(
+		`${lang}: 内联错误不带「MinerU：」前缀（Y4）`,
+		!tokenErrorText().startsWith('MinerU'),
+		tokenErrorText(),
+	);
+	check(
+		`${lang}: 不再使用原生右对齐 error 行（host.errorMessage 保持 null）`,
+		tokenRow.host.errorMessage === null,
 		`got ${JSON.stringify(tokenRow.host.errorMessage)}`,
+	);
+	const controlsAfterError = collectRecords(tokenRow.host.controlEl);
+	const inputIdx = controlsAfterError.findIndex((r) => r.tag === 'input');
+	const errorIdx = controlsAfterError.findIndex((r) =>
+		r.cls.includes('mineru-token-error'),
+	);
+	const firstButtonIdx = controlsAfterError.findIndex(
+		(r) => r.tag === 'button',
+	);
+	check(
+		`${lang}: 错误节点紧跟输入框、在按钮之前（Y3）`,
+		inputIdx >= 0 && errorIdx > inputIdx && errorIdx < firstButtonIdx,
+		JSON.stringify({ inputIdx, errorIdx, firstButtonIdx }),
 	);
 	check(
 		`${lang}: 校验失败时输入框带 is-invalid 并被聚焦`,
@@ -358,8 +389,7 @@ for (const lang of ['zh-cn', 'en'] as const) {
 	await input?.__change?.('  token-123  ');
 	check(
 		`${lang}: 输入变化后清除内联错误`,
-		tokenRow.host.errorMessage === null &&
-			input?.hasClass('is-invalid') === false,
+		tokenErrorText() === '' && input?.hasClass('is-invalid') === false,
 	);
 	check(
 		`${lang}: 有 Token 后显示 / 隐藏与复制按钮启用`,

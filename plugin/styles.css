@@ -128,6 +128,12 @@ body:not(.is-mobile) .workspace-split.mod-primary-split .workspace-sidedock-vaul
 	margin-bottom: 0;
 }
 
+/* 有序列表序号：env 默认落到 --text-faint（浅 #acacac on #eee 1.96:1 /
+   深 #5d5d5d on #2b2b2b 2.15:1），提升到 --text-muted（5.76:1 / 6.75:1）。 */
+.mineru-howto-steps li::marker {
+	color: var(--text-muted);
+}
+
 .mineru-howto-steps .mineru-link-button {
 	margin-left: var(--size-4-2);
 }
@@ -158,8 +164,19 @@ body:not(.is-mobile) .workspace-split.mod-primary-split .workspace-sidedock-vaul
 	flex-wrap: wrap;
 }
 
-.mineru-token-setting .mineru-token-row {
+.mineru-token-setting .setting-item-control.mineru-token-row {
 	flex: 1 1 100%;
+	width: 100%;
+	max-width: 100%;
+}
+
+/*
+ * 空值校验态：Obsidian 原生 `.setting-item.is-invalid .setting-item-control`
+ * 会把控件列压到 max-width: 50%，导致空态整行塌缩、粘贴后回弹。用更高特异性
+ * 保持与有值态同宽（空态 / 有值态共用同一左右对齐基准）。
+ */
+.mineru-token-setting.is-invalid .setting-item-control.mineru-token-row {
+	width: 100%;
 	max-width: 100%;
 }
 
@@ -178,6 +195,15 @@ body:not(.is-mobile) .workspace-split.mod-primary-split .workspace-sidedock-vaul
 .mineru-token-input.is-invalid {
 	border-color: var(--background-modifier-error);
 	box-shadow: 0 0 0 1px var(--background-modifier-error);
+}
+
+/* 字段级校验错误：紧贴输入框下方、占满整行、左对齐（不用原生右对齐 error 行）。 */
+.mineru-token-error {
+	flex: 1 0 100%;
+	text-align: start;
+	font-size: var(--font-ui-smaller);
+	line-height: var(--line-height-tight);
+	color: color-mix(in srgb, var(--text-error) 70%, var(--mono-100));
 }
 
 /* 图标按钮固定为图标尺寸，窄窗下不再被拉成宽药丸。 */
@@ -217,6 +243,20 @@ body:not(.is-mobile) .workspace-split.mod-primary-split .workspace-sidedock-vaul
 
 .mineru-settings-group .checkbox-container:not(.is-enabled)::after {
 	background-color: var(--mono-0);
+}
+
+/* 深色主题：关闭态轨道用中性灰（55% --text-muted + --background-secondary → #747474），
+   对卡片 #232323 3.36:1、白色滑块对其 4.67:1，且亮度低于开启态 accent，不再比开启态抢眼。 */
+.theme-dark .mineru-settings-group .checkbox-container:not(.is-enabled) {
+	background-color: color-mix(
+		in srgb,
+		var(--text-muted) 55%,
+		var(--background-secondary)
+	);
+}
+
+.theme-dark .mineru-settings-group .checkbox-container:not(.is-enabled)::after {
+	background-color: var(--toggle-thumb-color);
 }
 
 /* 窄窗（设置内容容器 ≤400px）：两个下拉框占满整行并左对齐。 */
@@ -310,7 +350,13 @@ body:not(.is-mobile) .workspace-split.mod-primary-split .workspace-sidedock-vaul
 .mineru-progress {
 	width: 100%;
 	height: var(--size-4-1);
-	background-color: var(--background-modifier-border);
+	/* 原生 --background-modifier-border 对弹窗底只有 1.27/1.35:1，几乎不可见；
+	   70% --text-muted + 30% --background-primary → 浅 #8d8d8d 3.32:1 / 深 #868686 4.68:1。 */
+	background-color: color-mix(
+		in srgb,
+		var(--text-muted) 70%,
+		var(--background-primary)
+	);
 	border-radius: var(--radius-s);
 	overflow: hidden;
 	margin: 0 0 var(--size-4-3) 0;
@@ -632,6 +678,24 @@ body:not(.is-mobile) .workspace-split.mod-primary-split .workspace-sidedock-vaul
 .mineru-picker-path {
 	color: var(--text-muted);
 	font-size: var(--font-ui-smaller);
+}
+
+/* ---------- Focus ring ---------- */
+
+/* 原生 focus-visible 环用 --background-modifier-border-focus（浅 #bdbdbd 对白仅 1.8:1），
+   且程序化初始焦点不触发 focus-visible。本插件容器内的按钮统一用高对比环
+   （accent 70% + --mono-100：浅 #6a50ad / 深 #ad8df8）。 */
+.mineru-destructive-modal button:focus,
+.mineru-destructive-modal button:focus-visible,
+.mineru-actions button:focus,
+.mineru-actions button:focus-visible,
+.mineru-notice-actions button:focus,
+.mineru-notice-actions button:focus-visible,
+.mineru-token-setting button:focus,
+.mineru-token-setting button:focus-visible {
+	outline: none;
+	box-shadow: 0 0 0 3px
+		color-mix(in srgb, var(--text-accent) 70%, var(--mono-100));
 }
 
 /* ---------- Reduced motion ---------- */
