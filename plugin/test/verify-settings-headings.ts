@@ -3,19 +3,20 @@
  *
  * 背景：Obsidian 官方规则 `settings-tab/no-problematic-settings-headings`
  * 禁止设置分组标题里出现插件名、`settings`、`options`、`general`。
- * 这条规则是 **error 级**，而且同 fleet 的 obsidian-media-speed-enhancer
- * 1.0.42 就是因为「设置标题重复插件名」被商店审查打回、插件从目录列表下架。
+ * 这条规则是 error 级，而且官方只检查直接字面量，本插件的文案都走 `t()`。
  *
- * 为什么官方 eslint 规则不够：它只检查 `setName("字面量")` 这种**直接字面量**
- * 参数，而本插件所有文案都走 `t()` 间接引用 —— 规则全程沉默。
- *
- * 2026-11-12 实测发现：设置页第一个分组标题用的是 `t('settingsTitle')`，
- * 值是 "MinerU Converter" —— **正是插件名**。lint 全绿，审查会打回。
+ * Wave 2 之后设置页只有一个分组，并按「只有一个分区就完全不要标题」的
+ * 官方规则去掉标题。这里直接渲染声明式定义，钉住两件事：
+ *   1. 当前单分组不带标题；
+ *   2. 任何未来新增的分组标题都不得包含插件名或禁用泛化词。
  *
  * Run: esbuild-bundle to ESM, then `node` it.
  */
-import en from '../src/i18n/locale/en';
-import zhCn from '../src/i18n/locale/zh-cn';
+import { MinerUConverterSettingTab, DEFAULT_SETTINGS } from '../src/settings';
+import {
+	__setLanguage,
+	createContainerEl,
+} from './mocks/obsidian';
 
 let failures = 0;
 function check(label: string, cond: boolean, extra = ''): void {
@@ -32,51 +33,62 @@ const PLUGIN_NAME = 'MinerU Converter';
 /** 被官方规则禁止的泛化词。 */
 const BANNED_WORDS = [/\bsettings\b/i, /\boptions\b/i, /\bgeneral\b/i];
 
-/**
- * 设置页的分组标题。
- *
- * 两条渲染路径用的是同一个 key，所以这里断言这一个值就够了 ——
- * `src/settings.ts` 的声明式 `heading:` 与命令式 `setName(...)` 都取它。
- */
-const SECTION_KEY = 'settingsSection' as const;
+interface DefinitionGroup {
+	type?: string;
+	heading?: string;
+	cls?: string;
+	items?: unknown[];
+}
 
-type LocaleDict = Record<string, unknown>;
+const plugin = {
+	settings: { ...DEFAULT_SETTINGS },
+	saveSettings: async () => {
+		/* noop */
+	},
+};
+const tab = new MinerUConverterSettingTab(
+	{} as unknown as ConstructorParameters<typeof MinerUConverterSettingTab>[0],
+	plugin as unknown as ConstructorParameters<typeof MinerUConverterSettingTab>[1],
+);
+tab.containerEl = createContainerEl();
 
-for (const [name, dict] of [
-	['en', en as LocaleDict],
-	['zh-cn', zhCn as LocaleDict],
+for (const [lang, expectedHeading] of [
+	['zh-cn', '文档转换'],
+	['en', 'Conversion'],
 ] as const) {
-	const heading = dict[SECTION_KEY];
-	check(`${name}: 设置分组标题键存在`, typeof heading === 'string');
-	if (typeof heading !== 'string') continue;
+	__setLanguage(lang);
+	const defs = tab.getSettingDefinitions() as unknown as DefinitionGroup[];
+	const groups = defs.filter((d) => d.type === 'group' || d.type === 'list');
+	const headings = groups
+		.map((g) => g.heading)
+		.filter((h): h is string => typeof h === 'string' && h.trim().length > 0);
 
+	check(`${lang}: 设置页只有一个分组`, groups.length === 1, `got ${groups.length}`);
 	check(
-		`${name}: 分组标题不含插件名`,
-		!heading.toLowerCase().includes(PLUGIN_NAME.toLowerCase()),
-		`got "${heading}"`,
+		`${lang}: 分组带 mineru-settings-group 类（窄窗下拉框规则用）`,
+		groups[0]?.cls === 'mineru-settings-group',
+		`got ${JSON.stringify(groups[0]?.cls)}`,
 	);
-
-	for (const banned of BANNED_WORDS) {
+	check(
+		`${lang}: 分组标题为「${expectedHeading}」（Y6）`,
+		headings.length === 1 && headings[0] === expectedHeading,
+		`got ${JSON.stringify(headings)}`,
+	);
+	for (const heading of headings) {
 		check(
-			`${name}: 分组标题不含 ${banned.source}`,
-			!banned.test(heading),
-			`got "${heading}"`,
+			`${lang}: 分组标题「${heading}」不含插件名`,
+			!heading.toLowerCase().includes(PLUGIN_NAME.toLowerCase()),
 		);
+		for (const banned of BANNED_WORDS) {
+			check(
+				`${lang}: 分组标题「${heading}」不含 ${banned.source}`,
+				!banned.test(heading),
+			);
+		}
 	}
-
-	check(`${name}: 分组标题非空`, heading.trim().length > 0);
 }
 
-// --- 旧键不该再存在 ---
-
-// settingsTitle 曾是分组标题用的键，值就是插件名。
-// 它已经改名为 settingsSection；留着旧键会让人再次误用。
-for (const [name, dict] of [
-	['en', en as LocaleDict],
-	['zh-cn', zhCn as LocaleDict],
-] as const) {
-	check(`${name}: 旧的 settingsTitle 键已移除`, !('settingsTitle' in dict));
-}
+__setLanguage('zh-cn');
 
 if (failures > 0) {
 	console.error(`\n${failures} check(s) failed.`);

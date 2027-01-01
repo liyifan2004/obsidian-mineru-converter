@@ -1,4 +1,4 @@
-import { ConfirmationModal } from 'obsidian';
+import { ConfirmationModal, setIcon } from 'obsidian';
 import { t } from '../i18n/helpers';
 
 export type ConflictChoice = 'overwrite' | 'skip' | 'cancel';
@@ -33,22 +33,37 @@ class ConflictModal extends ConfirmationModal {
 
 	override async onOpen(): Promise<void> {
 		await super.onOpen();
+		this.addClass('mineru-destructive-modal');
 		const { contentEl, titleEl } = this;
 		titleEl.setText(t('conflictTitle'));
 
-		contentEl.createEl('p', { text: t('conflictDesc') });
+		// 图标 + 颜色是"危险"的第二通道（深色主题下按钮填充与背景对比很弱）。
+		const warningRow = contentEl.createDiv({ cls: 'mineru-conflict-warning' });
+		const iconEl = warningRow.createSpan({
+			cls: 'mineru-conflict-warning-icon',
+			attr: { 'aria-hidden': 'true' },
+		});
+		setIcon(iconEl, 'triangle-alert');
+		warningRow.createEl('p', { text: t('conflictDesc') });
 
-		// Show the path in a code-like block for easy copying.
-		const codeBlock = contentEl.createEl('pre', { cls: 'mineru-conflict-path' });
-		codeBlock.setText(this.mdPath);
+		// 只读的字面量用标签 + 行内 code，不做成输入框的样子（S11）。
+		const target = contentEl.createDiv({ cls: 'mineru-conflict-target' });
+		target.createSpan({
+			cls: 'mineru-conflict-target-label',
+			text: t('conflictTargetLabel'),
+		});
+		const code = target.createEl('code', { cls: 'mineru-conflict-path' });
+		code.setText(this.mdPath);
 
+		// 按钮顺序：取消 / 跳过，不转换 / 覆盖现有文件（危险动作放最右），
+		// 默认焦点落在取消上（误按回车不会覆盖）。
 		this.addButton((btn) => {
 			btn
-				.setDestructive()
-				.setIcon('alert-triangle')
-				.setButtonText(t('conflictOverwrite'))
+				.setCancel()
+				.setInitialFocus()
+				.setButtonText(t('conflictCancel'))
 				.onClick(() => {
-					this.resolve('overwrite');
+					this.resolve('cancel');
 				});
 		});
 
@@ -59,12 +74,13 @@ class ConflictModal extends ConfirmationModal {
 		});
 
 		this.addButton((btn) => {
+			// 先 setIcon 再 setButtonText：与 Obsidian 1.13 的按钮组件行为一致。
 			btn
-				.setCancel()
-				.setInitialFocus()
-				.setButtonText(t('conflictCancel'))
+				.setDestructive()
+				.setIcon('triangle-alert')
+				.setButtonText(t('conflictOverwrite'))
 				.onClick(() => {
-					this.resolve('cancel');
+					this.resolve('overwrite');
 				});
 		});
 	}
