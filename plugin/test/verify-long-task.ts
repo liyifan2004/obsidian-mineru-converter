@@ -429,6 +429,14 @@ const OK_RESULT: ExtractedResult = { mdContent: '# hi', images: new Map() };
 		snap.failure?.nextStep,
 	);
 	const modal = lastProgressModal()!;
+	const failedStage = collectRecords(modal.contentEl).filter(
+		(r) => r.tag === 'li' && r.cls.includes('is-failed'),
+	);
+	check(
+		'失败态在步骤条上标出失败位（is-failed）',
+		failedStage.length === 1,
+		JSON.stringify(collectRecords(modal.contentEl).filter((r) => r.tag === 'li').map((r) => r.cls)),
+	);
 	check(
 		'失败态显示人话 + 下一步',
 		collectVisibleContent(modal.contentEl).some((v) => v.includes(t('apiErrA0202'))) &&

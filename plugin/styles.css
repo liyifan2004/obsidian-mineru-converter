@@ -11,21 +11,71 @@
 }
 
 /* 文字型按钮（链接外观）：低频次要动作，不抢主按钮的视觉。 */
+/*
+ * 可访问语义色（两套主题均 ≥ 4.5:1）。
+ *
+ * 浅色主题里 --text-error (#e93147) 对白底 4.20:1、--text-warning (#ec7500)
+ * 2.95:1、--text-success (#08b94e) ~2.2:1，都低于 AA 正文要求；深色主题的
+ * --text-error (#fb464c) 对 #1c1c1c 也刚过线。与 --mono-100 混合：
+ * 浅色主题 --mono-100 是黑（加深），深色主题是白（提亮），两套主题同时达标。
+ */
+.mineru-token-setting .setting-item-error,
+.mineru-status.is-error,
+.mineru-log-message-icon {
+	color: color-mix(in srgb, var(--text-error) 70%, var(--mono-100));
+}
+
+.mineru-status.is-warning {
+	color: color-mix(in srgb, var(--text-warning) 70%, var(--mono-100));
+}
+
+.mineru-status.is-success {
+	color: color-mix(in srgb, var(--text-success) 65%, var(--mono-100));
+}
+
+/* 链接文字：同样与 --mono-100 混合，避免浅色主题 accent 对白底不足 4.5:1。 */
+.mineru-link-button,
+.mineru-token-link {
+	color: color-mix(in srgb, var(--text-accent) 70%, var(--mono-100));
+}
+
 .mineru-link-button {
 	background: none;
 	border: none;
 	box-shadow: none;
 	padding: 0;
 	height: auto;
-	color: var(--text-accent);
 	text-decoration: underline;
 	font-size: var(--font-ui-small);
 	cursor: pointer;
 }
 
-.mineru-link-button:hover {
-	color: var(--text-accent-hover);
+.mineru-link-button:hover,
+.mineru-token-link:hover {
+	color: color-mix(in srgb, var(--text-accent) 80%, var(--mono-100));
 	background: none;
+}
+
+/*
+ * 主按钮（mod-cta）：Obsidian 默认 accent 紫底白字约 4.26:1（浅色更浅时
+ * 仅 3.43:1）。按 75% accent + 黑混合压暗（两套主题都压暗），白字 ≥ 5.9:1；
+ * 悬停用 82% 混合，仍 ≥ 4.5:1。仅作用于本插件自己的容器，不改全局 accent。
+ */
+.mineru-token-setting button.mod-cta,
+.mineru-actions button.mod-cta,
+.mineru-notice-actions button.mod-cta,
+.mineru-destructive-modal button.mod-cta {
+	--text-color: var(--text-on-accent);
+
+	color: var(--text-on-accent);
+	background-color: color-mix(in srgb, var(--interactive-accent) 75%, black);
+}
+
+.mineru-token-setting button.mod-cta:hover,
+.mineru-actions button.mod-cta:hover,
+.mineru-notice-actions button.mod-cta:hover,
+.mineru-destructive-modal button.mod-cta:hover {
+	background-color: color-mix(in srgb, var(--interactive-accent) 82%, black);
 }
 
 .mineru-link-button:focus-visible {
@@ -94,9 +144,18 @@
 	font-size: var(--font-ui-small);
 }
 
-/* 点击 / 聚焦 / 明文态：输入框展开到整行，59 字符的 Token 能看全。 */
+/* 点击输入框 / 切换明文：整行折到说明下方，输入框占满卡片宽度，59 字符可见。 */
+.mineru-token-setting.is-expanded {
+	flex-wrap: wrap;
+}
+
+.mineru-token-setting.is-expanded .mineru-token-row {
+	flex: 1 1 100%;
+	max-width: 100%;
+}
+
 .mineru-token-row.is-expanded .mineru-token-input {
-	flex-basis: 100%;
+	flex: 1 1 100%;
 	width: 100%;
 }
 
@@ -188,6 +247,16 @@
 	opacity: 1;
 }
 
+/* 失败态把失败所在阶段标红（文字 + 圆点双通道）。 */
+.mineru-stage.is-failed {
+	color: color-mix(in srgb, var(--text-error) 70%, var(--mono-100));
+}
+
+.mineru-stage.is-failed .mineru-stage-marker {
+	background-color: color-mix(in srgb, var(--text-error) 70%, var(--mono-100));
+	opacity: 1;
+}
+
 .mineru-progress {
 	width: 100%;
 	height: var(--size-4-1);
@@ -236,18 +305,6 @@
 	min-height: 1.4em;
 }
 
-.mineru-status.is-success {
-	color: var(--text-success);
-}
-
-.mineru-status.is-error {
-	color: var(--text-error);
-}
-
-.mineru-status.is-warning {
-	color: var(--text-warning);
-}
-
 .mineru-failure {
 	margin: 0 0 var(--size-4-2) 0;
 }
@@ -294,6 +351,38 @@
 /* 「后台运行」是"我不想盯着它"的动作，与「取消」分开放到左侧。 */
 .mineru-action-left {
 	margin-right: auto;
+}
+
+/*
+ * 危险 / 警示按钮（冲突弹窗「覆盖现有文件」、取消确认「中止转换」、进度弹窗
+ * 「取消」）：Obsidian 默认 destructive 用 --text-error 叠 10% 红底，浅色
+ * 3.64:1 / 深色 4.46:1，且填充与弹窗底仅 1.16:1。这里改成：
+ * - 文字与边框用「--text-error 70% + --mono-100」→ 浅 #a32232 / 深 #fc7e82；
+ * - 1px 同色边框给出清晰边界（对弹窗底 7.41:1 / 6.85:1）；
+ * - 悬停时底色加深到 16% 红，文字仍 ≥ 5.6:1。
+ */
+.mineru-destructive-modal button.mod-destructive,
+.mineru-actions button.mod-warning {
+	--text-color: color-mix(in srgb, var(--text-error) 70%, var(--mono-100));
+
+	color: var(--text-color);
+	background-color: color-mix(
+		in srgb,
+		var(--background-modifier-error) 10%,
+		transparent
+	);
+	border: 1px solid
+		color-mix(in srgb, var(--background-modifier-error) 70%, var(--mono-100));
+}
+
+.mineru-destructive-modal button.mod-destructive:hover,
+.mineru-actions button.mod-warning:hover {
+	background-color: color-mix(
+		in srgb,
+		var(--background-modifier-error) 16%,
+		transparent
+	);
+	color: var(--text-color);
 }
 
 .mineru-hint {
@@ -400,6 +489,12 @@
 	margin: 0;
 }
 
+/* 通知气泡恒为深底：默认（非主按钮）按钮加半透明白边，边界 ≥ 4.6:1。 */
+.mineru-notice-actions button:not(.mod-cta) {
+	border: 1px solid
+		color-mix(in srgb, var(--notice-color, var(--text-on-accent)) 50%, transparent);
+}
+
 /* ---------- Failure details / log modal ---------- */
 
 .mineru-log-message {
@@ -412,7 +507,6 @@
 .mineru-log-message-icon {
 	flex: 0 0 auto;
 	display: inline-flex;
-	color: var(--text-error);
 }
 
 .mineru-log-message-text {

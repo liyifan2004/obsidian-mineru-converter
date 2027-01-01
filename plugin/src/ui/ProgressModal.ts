@@ -279,12 +279,15 @@ export class ProgressModal extends Modal {
 		const current = stageOfPhase(s.phase);
 		const currentIndex = STAGE_KEYS.indexOf(current);
 		const done = s.status === 'done';
+		const failed = s.status === 'failed';
 		for (const [key, li] of this.stageEls) {
 			const index = STAGE_KEYS.indexOf(key);
 			const isDone = done || index < currentIndex;
 			const isCurrent = !done && index === currentIndex;
 			li.toggleClass('is-done', isDone);
 			li.toggleClass('is-current', isCurrent);
+			// 失败态在步骤条上标出失败位（不只是标题变红）。
+			li.toggleClass('is-failed', failed && isCurrent);
 			if (isCurrent) li.setAttribute('aria-current', 'step');
 			else li.removeAttribute('aria-current');
 		}

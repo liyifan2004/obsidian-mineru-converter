@@ -49,6 +49,7 @@ export class MinerUConverterSettingTab extends PluginSettingTab {
 	private tokenInputEl: HTMLInputElement | undefined;
 	/** Token 行本身 —— 在它下面显示原生内联校验错误。 */
 	private tokenSetting: Setting | undefined;
+	private tokenSettingEl: HTMLElement | undefined;
 	private tokenContainerEl: HTMLElement | undefined;
 	private eyeButton: ExtraButtonComponent | undefined;
 	private copyButton: ExtraButtonComponent | undefined;
@@ -204,6 +205,8 @@ export class MinerUConverterSettingTab extends PluginSettingTab {
 		this.tokenRevealed = false;
 		this.tokenInputFocused = false;
 
+		setting.settingEl.addClass('mineru-token-setting');
+		this.tokenSettingEl = setting.settingEl;
 		setting.controlEl.addClass('mineru-token-row');
 		this.tokenContainerEl = setting.controlEl;
 
@@ -229,19 +232,18 @@ export class MinerUConverterSettingTab extends PluginSettingTab {
 			input.addClass('mineru-token-input');
 			input.setAttribute('aria-label', t('settingsTokenName'));
 			input.setAttribute('aria-invalid', 'false');
-			// 点击 / 聚焦时展开到整行，让 59 字符的 Token 能看全（控制器裁定 #3）。
+			// 只有用户主动点击输入框 / 切换明文时才展开到整行，让 59 字符的
+			// Token 能看全（控制器裁定 #3）。校验失败时的程序化 focus 不展开，
+			// 避免有值 / 无值两态的布局跳变。
 			input.addEventListener('focus', () => {
 				this.tokenInputFocused = true;
-				this.tokenContainerEl?.addClass('is-expanded');
 			});
 			input.addEventListener('blur', () => {
 				this.tokenInputFocused = false;
-				if (!this.tokenRevealed) {
-					this.tokenContainerEl?.removeClass('is-expanded');
-				}
+				if (!this.tokenRevealed) this.setExpanded(false);
 			});
 			input.addEventListener('click', () => {
-				this.tokenContainerEl?.addClass('is-expanded');
+				this.setExpanded(true);
 			});
 			this.tokenInputEl = input;
 		});
@@ -333,9 +335,18 @@ export class MinerUConverterSettingTab extends PluginSettingTab {
 			// 光标移到末尾，长 Token 的结尾（最容易粘错的字符）也能看到。
 			const len = input.value.length;
 			input.setSelectionRange(len, len);
-			this.tokenContainerEl?.addClass('is-expanded');
+			this.setExpanded(true);
 		} else if (!this.tokenInputFocused) {
-			this.tokenContainerEl?.removeClass('is-expanded');
+			this.setExpanded(false);
+		}
+	}
+
+	/** 展开 / 收起 Token 行：整行折到说明下方，输入框占满卡片宽度（59 字符可见）。 */
+	private setExpanded(expanded: boolean): void {
+		for (const el of [this.tokenSettingEl, this.tokenContainerEl]) {
+			if (!el) continue;
+			if (expanded) el.addClass('is-expanded');
+			else el.removeClass('is-expanded');
 		}
 	}
 

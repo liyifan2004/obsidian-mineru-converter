@@ -332,6 +332,35 @@ for (const lang of ['zh-cn', 'en'] as const) {
 		__createdNotices.length === 0,
 		`got ${__createdNotices.length}`,
 	);
+	check(
+		`${lang}: Token 行根元素带 mineru-token-setting 类`,
+		tokenRow.host.settingEl.hasClass('mineru-token-setting'),
+	);
+	check(
+		`${lang}: 校验聚焦不展开整行（消除有值 / 无值两态布局跳变）`,
+		tokenRow.host.settingEl.hasClass('is-expanded') === false &&
+			tokenRow.host.controlEl.hasClass('is-expanded') === false,
+	);
+
+	// 只有用户点击输入框才展开整行；单纯聚焦不改变布局。
+	input?.dispatch('blur');
+	input?.dispatch('focus');
+	check(
+		`${lang}: 单纯聚焦不展开`,
+		tokenRow.host.settingEl.hasClass('is-expanded') === false,
+	);
+	input?.dispatch('click');
+	check(
+		`${lang}: 点击输入框展开整行（settingEl + controlEl）`,
+		tokenRow.host.settingEl.hasClass('is-expanded') === true &&
+			tokenRow.host.controlEl.hasClass('is-expanded') === true,
+	);
+	input?.dispatch('blur');
+	check(
+		`${lang}: 失焦收起整行`,
+		tokenRow.host.settingEl.hasClass('is-expanded') === false &&
+			tokenRow.host.controlEl.hasClass('is-expanded') === false,
+	);
 
 	// 输入 Token：错误清除、按钮启用；点击眼睛展开并可看全。
 	if (input) input.value = '  token-123  ';
@@ -369,10 +398,11 @@ for (const lang of ['zh-cn', 'en'] as const) {
 	);
 	check(
 		`${lang}: 明文态展开整行并把光标移到末尾（F3）`,
-		tokenRow.host.controlEl.hasClass('is-expanded') === true &&
+		tokenRow.host.settingEl.hasClass('is-expanded') === true &&
+			tokenRow.host.controlEl.hasClass('is-expanded') === true &&
 			input?.dataset.selection === '13,13',
 		JSON.stringify({
-			expanded: tokenRow.host.controlEl.hasClass('is-expanded'),
+			expanded: tokenRow.host.settingEl.hasClass('is-expanded'),
 			selection: input?.dataset.selection,
 		}),
 	);
@@ -392,6 +422,7 @@ for (const lang of ['zh-cn', 'en'] as const) {
 			eye?.attrs?.['aria-pressed'] === 'false' &&
 			eye?.icon === 'eye' &&
 			input?.hasClass('is-revealed') === false &&
+			tokenRow.host.settingEl.hasClass('is-expanded') === false &&
 			tokenRow.host.controlEl.hasClass('is-expanded') === false,
 	);
 

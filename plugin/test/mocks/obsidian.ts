@@ -691,6 +691,8 @@ export const __createdSettings: Setting[] = [];
  * 且 `infoEl > (nameEl, descEl)`。名字画在信息列，内容画在控制列。
  */
 export class Setting {
+	/** 整行根元素（真实 Obsidian 的 .setting-item）。 */
+	settingEl: HTMLElement = createContainerEl();
 	/** 控制列 —— 自定义 render 块把内容画在这里。 */
 	controlEl: HTMLElement = createContainerEl();
 	/** 信息列 —— 名字与描述的容器。 */

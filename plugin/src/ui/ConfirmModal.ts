@@ -30,6 +30,7 @@ class ActionConfirmModal extends ConfirmationModal {
 		private readonly settle: (confirmed: boolean) => void,
 	) {
 		super(app);
+		if (options.destructive) this.addClass('mineru-destructive-modal');
 	}
 
 	override async onOpen(): Promise<void> {

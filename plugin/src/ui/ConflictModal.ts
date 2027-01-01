@@ -33,6 +33,7 @@ class ConflictModal extends ConfirmationModal {
 
 	override async onOpen(): Promise<void> {
 		await super.onOpen();
+		this.addClass('mineru-destructive-modal');
 		const { contentEl, titleEl } = this;
 		titleEl.setText(t('conflictTitle'));
 
