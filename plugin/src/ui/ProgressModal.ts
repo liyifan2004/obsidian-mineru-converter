@@ -92,8 +92,7 @@ export class ProgressModal extends Modal {
 	// ---------- DOM ----------
 
 	private buildDom(): void {
-		const { contentEl, titleEl } = this;
-		titleEl.setText(t('progressTitle'));
+		const { contentEl } = this;
 
 		this.pathEl = contentEl.createDiv({ cls: 'mineru-path' });
 
@@ -206,6 +205,8 @@ export class ProgressModal extends Modal {
 		const done = s.status === 'done';
 		const terminal = failed || cancelled || done;
 
+		// 标题跟随状态：不再在失败态还写着「MinerU 转换中」。
+		this.titleEl.setText(this.titleFor(s));
 		this.pathEl.setText(s.filePath);
 		this.renderStages(s);
 
@@ -273,6 +274,19 @@ export class ProgressModal extends Modal {
 		setShown(this.closeBtn, terminal);
 
 		setShown(this.hintEl, running);
+	}
+
+	private titleFor(s: TaskSnapshot): string {
+		switch (s.status) {
+			case 'done':
+				return t('progressTitleDone');
+			case 'failed':
+				return t('progressTitleFailed');
+			case 'cancelled':
+				return t('progressTitleCancelled');
+			default:
+				return t('progressTitle');
+		}
 	}
 
 	private renderStages(s: TaskSnapshot): void {

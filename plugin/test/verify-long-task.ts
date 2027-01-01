@@ -276,6 +276,11 @@ const OK_RESULT: ExtractedResult = { mdContent: '# hi', images: new Map() };
 	check('启动后打开进度弹窗', modal1 !== undefined);
 	if (!modal1) process.exit(1);
 
+	check(
+		'进行中标题为「MinerU 转换中」',
+		modal1.titleEl.textContent === t('progressTitle'),
+		modal1.titleEl.textContent,
+	);
 	const stageRecords = collectRecords(modal1.contentEl)
 		.filter((r) => r.tag === 'li')
 		.map((r) => r.cls);
@@ -362,6 +367,11 @@ const OK_RESULT: ExtractedResult = { mdContent: '# hi', images: new Map() };
 	await flush();
 	check('确认后 signal 才被 abort', runs[0]?.signal.aborted === true);
 	check(
+		'取消态标题改为「已取消」',
+		modal2.titleEl.textContent === t('progressTitleCancelled'),
+		modal2.titleEl.textContent,
+	);
+	check(
 		'取消态在弹窗内显示「已取消，没有写入任何文件」',
 		collectVisibleContent(modal2.contentEl).some((v) =>
 			v.includes(t('progressCancelled')),
@@ -392,6 +402,11 @@ const OK_RESULT: ExtractedResult = { mdContent: '# hi', images: new Map() };
 	runs[1]!.resolve(OK_RESULT);
 	await flush();
 	check('完成后状态为 done 且写入 .md', session.task.getSnapshot().status === 'done' && writes.some((w) => w.path === 'notes/demo.md'));
+	check(
+		'完成态标题改为「转换完成」',
+		modal2.titleEl.textContent === t('progressTitleDone'),
+		modal2.titleEl.textContent,
+	);
 	check('完成后释放并发锁', !plugin.inFlight.has(file.path));
 	check(
 		'完成态显示「打开 Markdown」（强调）与「关闭」',
@@ -431,6 +446,11 @@ const OK_RESULT: ExtractedResult = { mdContent: '# hi', images: new Map() };
 	const modal = lastProgressModal()!;
 	const failedStage = collectRecords(modal.contentEl).filter(
 		(r) => r.tag === 'li' && r.cls.includes('is-failed'),
+	);
+	check(
+		'失败态标题改为「转换失败」而不是「MinerU 转换中」',
+		modal.titleEl.textContent === t('progressTitleFailed'),
+		modal.titleEl.textContent,
 	);
 	check(
 		'失败态在步骤条上标出失败位（is-failed）',

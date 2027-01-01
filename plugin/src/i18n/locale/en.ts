@@ -49,6 +49,9 @@ export default {
 	// Progress modal
 	progressStagesLabel: 'Conversion stages',
 	progressTitle: 'Converting via MinerU',
+	progressTitleDone: 'Conversion complete',
+	progressTitleFailed: 'Conversion failed',
+	progressTitleCancelled: 'Cancelled',
 	progressPreparing: 'Preparing conversion…',
 	progressInspecting: 'Checking the PDF page count…',
 	progressSplitting: (done: number, total: number) =>

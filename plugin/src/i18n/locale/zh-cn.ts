@@ -47,6 +47,9 @@ export default {
 	// 进度弹窗
 	progressStagesLabel: '转换阶段',
 	progressTitle: 'MinerU 转换中',
+	progressTitleDone: '转换完成',
+	progressTitleFailed: '转换失败',
+	progressTitleCancelled: '已取消',
 	progressPreparing: '正在准备转换…',
 	progressInspecting: '正在检查 PDF 页数…',
 	progressSplitting: (done: number, total: number) =>

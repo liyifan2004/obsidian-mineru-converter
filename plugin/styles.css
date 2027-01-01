@@ -83,6 +83,19 @@
 	outline-offset: 2px;
 }
 
+/* ---------- Obsidian 原生元素：vault switcher 图标（非本插件 DOM） ---------- */
+
+/*
+ * 评审复测要求（≥3:1）。Obsidian 1.16.2 原生把左下角 vault switcher 图标
+ * 设为 --text-faint（浅 #ababab on #ededed 2.30:1 / 深 #666666 on #1d1d1d 2.97:1）。
+ * 插件无法改变它的 DOM 与形状，只能在自身启用时把颜色提到 --text-muted
+ * （浅 #5c5c5c on #ededed 5.71:1 / 深 #b3b3b3 on #1d1d1d 8.04:1），
+ * 与原生 hover / active 状态使用的颜色一致。选择器与核心规则同构、略高特异性。
+ */
+body:not(.is-mobile) .workspace-split.mod-primary-split .workspace-sidedock-vault-profile .workspace-drawer-vault-switcher .workspace-drawer-vault-switcher-icon {
+	color: var(--text-muted);
+}
+
 /* ---------- Settings page ---------- */
 
 /* 使用说明：信息块（底色 + 左侧强调条），语义化有序列表自带悬挂缩进。 */
@@ -210,6 +223,13 @@
 	padding: 0;
 }
 
+/*
+ * 未激活阶段：文字与圆点都改用 --text-muted
+ *（浅 #5c5c5c on #ffffff 6.69:1 / 深 #b3b3b3 on #1c1c1c 8.13:1），
+ * 不再用 --text-faint（#ababab 2.30:1 / #666666 2.97:1）。
+ * 未激活圆点是 --text-muted 描边空心圆；已完成 / 当前阶段用 accent 实心圆
+ *（对白底 4.26:1 / 对 #1c1c1c 4.00:1，满足非文本 3:1）。
+ */
 .mineru-stage {
 	display: flex;
 	align-items: center;
@@ -217,7 +237,7 @@
 	flex: 1 1 0;
 	min-width: 0;
 	font-size: var(--font-ui-smaller);
-	color: var(--text-faint);
+	color: var(--text-muted);
 }
 
 .mineru-stage-marker {
@@ -225,16 +245,15 @@
 	width: var(--size-4-2);
 	height: var(--size-4-2);
 	border-radius: 50%;
-	background-color: var(--background-modifier-border);
-}
-
-.mineru-stage.is-done {
-	color: var(--text-muted);
+	background-color: transparent;
+	border: 2px solid var(--text-muted);
+	box-sizing: border-box;
 }
 
 .mineru-stage.is-done .mineru-stage-marker {
 	background-color: var(--interactive-accent);
-	opacity: 0.55;
+	border-color: var(--interactive-accent);
+	opacity: 1;
 }
 
 .mineru-stage.is-current {
@@ -244,6 +263,7 @@
 
 .mineru-stage.is-current .mineru-stage-marker {
 	background-color: var(--interactive-accent);
+	border-color: var(--interactive-accent);
 	opacity: 1;
 }
 
@@ -254,6 +274,7 @@
 
 .mineru-stage.is-failed .mineru-stage-marker {
 	background-color: color-mix(in srgb, var(--text-error) 70%, var(--mono-100));
+	border-color: color-mix(in srgb, var(--text-error) 70%, var(--mono-100));
 	opacity: 1;
 }
 
