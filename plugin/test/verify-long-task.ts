@@ -477,9 +477,13 @@ const OK_RESULT: ExtractedResult = { mdContent: '# hi', images: new Map() };
 			retryCta: retryBtn?.hasClass('mod-cta'),
 		}),
 	);
+	const logEntryBtn = visibleButton(modal.contentEl, t('progressViewLog'));
 	check(
-		'失败态有「查看日志」入口',
-		visibleButton(modal.contentEl, t('progressViewLog')) !== undefined,
+		'失败态有「查看日志」入口，且与同排按钮一样是实体按钮（不再是无下划线文本）',
+		logEntryBtn !== undefined &&
+			logEntryBtn.hasClass('mineru-link-button') === false &&
+			logEntryBtn.hasClass('mod-warning') === false,
+		logEntryBtn ? JSON.stringify([...((logEntryBtn as unknown as { classes: Set<string> }).classes)]) : 'missing',
 	);
 
 	// 查看日志 → 详情弹窗有错误码、日志、重试 / 复制 / 关闭。

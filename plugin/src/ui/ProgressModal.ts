@@ -171,7 +171,6 @@ export class ProgressModal extends Modal {
 
 		this.logBtn = this.actionsEl.createEl('button', {
 			text: t('progressViewLog'),
-			cls: 'mineru-link-button',
 		});
 		this.logBtn.addEventListener('click', () => this.actions.onOpenLog());
 

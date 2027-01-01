@@ -157,8 +157,7 @@ export default {
 	// Settings
 	settingsTokenName: 'API token',
 	settingsTokenDescPrefix: 'Get your token at ',
-	settingsTokenDescSuffix:
-		' — saved in plain text in this vault\'s plugin data file (data.json).',
+	settingsTokenDescSuffix: " — saved in plain text in this vault's data.json.",
 	settingsTokenSecurityNote:
 		'Do not sync this vault to a location you do not trust.',
 	settingsTokenPlaceholder: 'Paste your API token from mineru.net',

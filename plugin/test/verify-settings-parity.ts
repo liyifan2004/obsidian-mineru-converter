@@ -333,36 +333,27 @@ for (const lang of ['zh-cn', 'en'] as const) {
 		`got ${__createdNotices.length}`,
 	);
 	check(
-		`${lang}: Token 行根元素带 mineru-token-setting 类`,
-		tokenRow.host.settingEl.hasClass('mineru-token-setting'),
+		`${lang}: Token 行固定为整行布局类（mineru-token-setting / mineru-token-row）`,
+		tokenRow.host.settingEl.hasClass('mineru-token-setting') &&
+			tokenRow.host.controlEl.hasClass('mineru-token-row'),
 	);
 	check(
-		`${lang}: 校验聚焦不展开整行（消除有值 / 无值两态布局跳变）`,
+		`${lang}: 校验聚焦不改变 Token 行布局类（无 is-expanded 跳变）`,
 		tokenRow.host.settingEl.hasClass('is-expanded') === false &&
 			tokenRow.host.controlEl.hasClass('is-expanded') === false,
 	);
 
-	// 只有用户点击输入框才展开整行；单纯聚焦不改变布局。
-	input?.dispatch('blur');
-	input?.dispatch('focus');
-	check(
-		`${lang}: 单纯聚焦不展开`,
-		tokenRow.host.settingEl.hasClass('is-expanded') === false,
-	);
-	input?.dispatch('click');
-	check(
-		`${lang}: 点击输入框展开整行（settingEl + controlEl）`,
-		tokenRow.host.settingEl.hasClass('is-expanded') === true &&
-			tokenRow.host.controlEl.hasClass('is-expanded') === true,
-	);
-	input?.dispatch('blur');
-	check(
-		`${lang}: 失焦收起整行`,
-		tokenRow.host.settingEl.hasClass('is-expanded') === false &&
-			tokenRow.host.controlEl.hasClass('is-expanded') === false,
-	);
+	// 记录掩码态布局类快照：明文 / 掩码两态必须完全相同（同一行高，不跳动）。
+	const layoutClasses = (): string => {
+		const probe = (el: HTMLElement): string =>
+			[...(el as unknown as { classes: Set<string> }).classes]
+				.sort()
+				.join(' ');
+		return `${probe(tokenRow.host.settingEl)} | ${probe(tokenRow.host.controlEl)}`;
+	};
+	const layoutBeforeReveal = layoutClasses();
 
-	// 输入 Token：错误清除、按钮启用；点击眼睛展开并可看全。
+	// 输入 Token：错误清除、按钮启用；点击眼睛切明文。
 	if (input) input.value = '  token-123  ';
 	await input?.__change?.('  token-123  ');
 	check(
@@ -397,14 +388,15 @@ for (const lang of ['zh-cn', 'en'] as const) {
 		input?.hasClass('is-revealed') === true,
 	);
 	check(
-		`${lang}: 明文态展开整行并把光标移到末尾（F3）`,
-		tokenRow.host.settingEl.hasClass('is-expanded') === true &&
-			tokenRow.host.controlEl.hasClass('is-expanded') === true &&
-			input?.dataset.selection === '13,13',
-		JSON.stringify({
-			expanded: tokenRow.host.settingEl.hasClass('is-expanded'),
-			selection: input?.dataset.selection,
-		}),
+		`${lang}: 明文态把光标移到末尾（F3）`,
+		input?.dataset.selection === '13,13',
+		JSON.stringify({ selection: input?.dataset.selection }),
+	);
+	check(
+		`${lang}: 明文态与掩码态布局类完全一致（控件不换行、下方不位移）`,
+		layoutClasses() === layoutBeforeReveal &&
+			tokenRow.host.settingEl.hasClass('is-expanded') === false,
+		`${layoutBeforeReveal} => ${layoutClasses()}`,
 	);
 	check(
 		`${lang}: 点眼睛后 aria-pressed=true、图标 eye-off、tooltip 变隐藏`,
@@ -417,13 +409,12 @@ for (const lang of ['zh-cn', 'en'] as const) {
 	input?.dispatch('blur');
 	eye?.click?.();
 	check(
-		`${lang}: 再点一次恢复 password、aria-pressed=false、图标 eye、收起整行`,
+		`${lang}: 再点一次恢复 password、aria-pressed=false、图标 eye、布局仍不变`,
 		input?.type === 'password' &&
 			eye?.attrs?.['aria-pressed'] === 'false' &&
 			eye?.icon === 'eye' &&
 			input?.hasClass('is-revealed') === false &&
-			tokenRow.host.settingEl.hasClass('is-expanded') === false &&
-			tokenRow.host.controlEl.hasClass('is-expanded') === false,
+			layoutClasses() === layoutBeforeReveal,
 	);
 
 	// 「去填 Token」按钮聚焦输入框。

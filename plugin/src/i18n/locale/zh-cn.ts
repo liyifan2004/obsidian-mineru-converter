@@ -150,8 +150,7 @@ export default {
 	// 设置
 	settingsTokenName: 'API Token',
 	settingsTokenDescPrefix: '在 ',
-	settingsTokenDescSuffix:
-		' 申请 Token；Token 以明文保存在本 Vault 的插件数据文件（data.json）中。',
+	settingsTokenDescSuffix: ' 申请；Token 明文保存在本 Vault 的 data.json。',
 	settingsTokenSecurityNote: '请勿把这个 Vault 同步到你不信任的位置。',
 	settingsTokenPlaceholder: '粘贴 mineru.net 的 API Token',
 	settingsCopyToken: '复制 Token',

@@ -57,9 +57,11 @@
 }
 
 /*
- * 主按钮（mod-cta）：Obsidian 默认 accent 紫底白字约 4.26:1（浅色更浅时
- * 仅 3.43:1）。按 75% accent + 黑混合压暗（两套主题都压暗），白字 ≥ 5.9:1；
- * 悬停用 82% 混合，仍 ≥ 4.5:1。仅作用于本插件自己的容器，不改全局 accent。
+ * 主按钮（mod-cta）：Obsidian 默认 accent 紫底白字对比不足；上一轮 75% 混合
+ * 实测 4.67:1 贴线，本轮再压一档到 65% accent + 黑（浅色 accent #9873f7 →
+ * #634ba1，白字 6.88:1；深色 accent #8a5cf5 → #5a3c9f，白字 8.13:1）；
+ * 悬停 70% 混合（浅 → #6a50ad 6.24:1 / 深 → #6140ac 7.40:1）。
+ * 仅作用于本插件自己的容器，不改全局 accent。
  */
 .mineru-token-setting button.mod-cta,
 .mineru-actions button.mod-cta,
@@ -68,14 +70,14 @@
 	--text-color: var(--text-on-accent);
 
 	color: var(--text-on-accent);
-	background-color: color-mix(in srgb, var(--interactive-accent) 75%, black);
+	background-color: color-mix(in srgb, var(--interactive-accent) 65%, black);
 }
 
 .mineru-token-setting button.mod-cta:hover,
 .mineru-actions button.mod-cta:hover,
 .mineru-notice-actions button.mod-cta:hover,
 .mineru-destructive-modal button.mod-cta:hover {
-	background-color: color-mix(in srgb, var(--interactive-accent) 82%, black);
+	background-color: color-mix(in srgb, var(--interactive-accent) 70%, black);
 }
 
 .mineru-link-button:focus-visible {
@@ -132,15 +134,15 @@ body:not(.is-mobile) .workspace-split.mod-primary-split .workspace-sidedock-vaul
 
 .mineru-token-desc {
 	overflow-wrap: break-word;
+	text-wrap: pretty;
 }
 
 .mineru-token-link {
-	color: var(--text-accent);
 	text-decoration: underline;
 	word-break: break-all;
 }
 
-/* Token 控件行：输入框拿剩余宽度，图标按钮不参与 flex 拉伸，窄窗自动折行。 */
+/* Token 控件行：固定为整行展开布局（输入框占满卡片宽度、按钮组在下一行）。 */
 .setting-item-control.mineru-token-row {
 	flex-wrap: wrap;
 	justify-content: flex-end;
@@ -148,28 +150,25 @@ body:not(.is-mobile) .workspace-split.mod-primary-split .workspace-sidedock-vaul
 	gap: var(--size-4-2);
 }
 
-.mineru-token-input {
-	flex: 1 1 220px;
-	min-width: 160px;
-	max-width: 100%;
-	width: 260px;
-	font-family: var(--font-monospace);
-	font-size: var(--font-ui-small);
-}
-
-/* 点击输入框 / 切换明文：整行折到说明下方，输入框占满卡片宽度，59 字符可见。 */
-.mineru-token-setting.is-expanded {
+/*
+ * 固定整行：掩码 / 明文 / 校验聚焦都不改变行高，避免点眼睛时整组控件换行、
+ * 下方说明位移；59 字符在宽窗（卡片约 650px）可完整显示，窄窗也可横向看全。
+ */
+.mineru-token-setting {
 	flex-wrap: wrap;
 }
 
-.mineru-token-setting.is-expanded .mineru-token-row {
+.mineru-token-setting .mineru-token-row {
 	flex: 1 1 100%;
 	max-width: 100%;
 }
 
-.mineru-token-row.is-expanded .mineru-token-input {
-	flex: 1 1 100%;
+.mineru-token-input {
 	width: 100%;
+	max-width: 100%;
+	flex: 1 1 100%;
+	font-family: var(--font-monospace);
+	font-size: var(--font-ui-small);
 }
 
 .mineru-token-input.is-revealed {
@@ -202,6 +201,19 @@ body:not(.is-mobile) .workspace-split.mod-primary-split .workspace-sidedock-vaul
 	margin-top: 0;
 	font-size: var(--font-ui-smaller);
 	color: var(--text-muted);
+}
+
+/* 窄窗（设置内容容器 ≤400px）：两个下拉框占满整行并左对齐。 */
+@container (max-width: 400px) {
+	.mineru-settings-group .setting-item .setting-item-control {
+		justify-content: flex-start;
+		width: 100%;
+	}
+
+	.mineru-settings-group .setting-item .setting-item-control select {
+		width: 100%;
+		max-width: 100%;
+	}
 }
 
 /* ---------- Progress modal ---------- */

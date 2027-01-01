@@ -49,12 +49,9 @@ export class MinerUConverterSettingTab extends PluginSettingTab {
 	private tokenInputEl: HTMLInputElement | undefined;
 	/** Token 行本身 —— 在它下面显示原生内联校验错误。 */
 	private tokenSetting: Setting | undefined;
-	private tokenSettingEl: HTMLElement | undefined;
-	private tokenContainerEl: HTMLElement | undefined;
 	private eyeButton: ExtraButtonComponent | undefined;
 	private copyButton: ExtraButtonComponent | undefined;
 	private tokenRevealed = false;
-	private tokenInputFocused = false;
 
 	constructor(app: App, private readonly plugin: MinerUConverterPlugin) {
 		super(app, plugin);
@@ -64,6 +61,7 @@ export class MinerUConverterSettingTab extends PluginSettingTab {
 		return [
 			{
 				type: 'group',
+				cls: 'mineru-settings-group',
 				items: [
 					{
 						name: t('settingsHintTitle'),
@@ -203,12 +201,11 @@ export class MinerUConverterSettingTab extends PluginSettingTab {
 	private addTokenControls(setting: Setting): void {
 		this.tokenSetting = setting;
 		this.tokenRevealed = false;
-		this.tokenInputFocused = false;
 
+		// 固定为整行展开布局：输入框占满卡片宽度、按钮组在下一行，掩码 / 明文
+		// 两态与是否聚焦都不改变行高（避免点眼睛时下方内容跳动）。
 		setting.settingEl.addClass('mineru-token-setting');
-		this.tokenSettingEl = setting.settingEl;
 		setting.controlEl.addClass('mineru-token-row');
-		this.tokenContainerEl = setting.controlEl;
 
 		setting.addText((text) => {
 			text
@@ -232,19 +229,6 @@ export class MinerUConverterSettingTab extends PluginSettingTab {
 			input.addClass('mineru-token-input');
 			input.setAttribute('aria-label', t('settingsTokenName'));
 			input.setAttribute('aria-invalid', 'false');
-			// 只有用户主动点击输入框 / 切换明文时才展开到整行，让 59 字符的
-			// Token 能看全（控制器裁定 #3）。校验失败时的程序化 focus 不展开，
-			// 避免有值 / 无值两态的布局跳变。
-			input.addEventListener('focus', () => {
-				this.tokenInputFocused = true;
-			});
-			input.addEventListener('blur', () => {
-				this.tokenInputFocused = false;
-				if (!this.tokenRevealed) this.setExpanded(false);
-			});
-			input.addEventListener('click', () => {
-				this.setExpanded(true);
-			});
 			this.tokenInputEl = input;
 		});
 
@@ -335,18 +319,6 @@ export class MinerUConverterSettingTab extends PluginSettingTab {
 			// 光标移到末尾，长 Token 的结尾（最容易粘错的字符）也能看到。
 			const len = input.value.length;
 			input.setSelectionRange(len, len);
-			this.setExpanded(true);
-		} else if (!this.tokenInputFocused) {
-			this.setExpanded(false);
-		}
-	}
-
-	/** 展开 / 收起 Token 行：整行折到说明下方，输入框占满卡片宽度（59 字符可见）。 */
-	private setExpanded(expanded: boolean): void {
-		for (const el of [this.tokenSettingEl, this.tokenContainerEl]) {
-			if (!el) continue;
-			if (expanded) el.addClass('is-expanded');
-			else el.removeClass('is-expanded');
 		}
 	}
 

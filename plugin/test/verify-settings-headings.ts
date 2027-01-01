@@ -36,6 +36,7 @@ const BANNED_WORDS = [/\bsettings\b/i, /\boptions\b/i, /\bgeneral\b/i];
 interface DefinitionGroup {
 	type?: string;
 	heading?: string;
+	cls?: string;
 	items?: unknown[];
 }
 
@@ -58,6 +59,11 @@ const headings = groups
 	.filter((h): h is string => typeof h === 'string' && h.trim().length > 0);
 
 check('设置页只有一个分组', groups.length === 1, `got ${groups.length}`);
+check(
+	'分组带 mineru-settings-group 类（窄窗下拉框规则用）',
+	groups[0]?.cls === 'mineru-settings-group',
+	`got ${JSON.stringify(groups[0]?.cls)}`,
+);
 check(
 	'单分组不带标题（官方规则 / Wave 2 裁定 S3）',
 	headings.length === 0,
