@@ -1,67 +1,200 @@
 /*
  * MinerU Converter plugin styles.
- * Uses Obsidian CSS variables so it follows the user's theme automatically.
- * No hardcoded colors.
+ * 只用 Obsidian CSS 变量；间距落在 4/8 档；圆角用 --radius-*，字号用 --font-ui-*。
+ * 颜色不硬编码；不用 !important / :has。
  */
 
-/* ---------- Settings page ---------- */
+/* ---------- Shared ---------- */
 
-/*
- * 使用说明是 4 条编号步骤，每条一行。
- *
- * Obsidian 的 `.setting-item-description` 用 `white-space: normal`，
- * 换行符会被折成空格 —— 4 条步骤挤成一段流水文字，
- * 「第 2 步」和「第 3 步」的分界就找不到了。
- *
- * `pre-line` 保留段落里的换行，同时仍按宽度自动折行 ——
- * 窄窗口下长句不会溢出。
- */
-.mineru-howto {
-	white-space: pre-line;
-}
-
-/* ---------- Progress modal ---------- */
-
-/* Shown/hidden as the conversion moves through its phases. Toggled with
-   addClass/removeClass rather than inline styles, so it stays themeable and
-   keeps the DOM free of hardcoded presentation. */
 .mineru-hidden {
 	display: none;
 }
 
-.mineru-status {
-	font-size: 1.05em;
-	font-weight: 600;
+/* 文字型按钮（链接外观）：低频次要动作，不抢主按钮的视觉。 */
+.mineru-link-button {
+	background: none;
+	border: none;
+	box-shadow: none;
+	padding: 0;
+	height: auto;
+	color: var(--text-accent);
+	text-decoration: underline;
+	font-size: var(--font-ui-small);
+	cursor: pointer;
+}
+
+.mineru-link-button:hover {
+	color: var(--text-accent-hover);
+	background: none;
+}
+
+.mineru-link-button:focus-visible {
+	outline: 2px solid var(--interactive-accent);
+	outline-offset: 2px;
+}
+
+/* ---------- Settings page ---------- */
+
+/* 使用说明：信息块（底色 + 左侧强调条），语义化有序列表自带悬挂缩进。 */
+.mineru-howto {
+	white-space: normal;
+}
+
+.mineru-howto-block {
+	background-color: var(--background-secondary);
+	border-left: 2px solid var(--interactive-accent);
+	border-radius: var(--radius-s);
+	padding: var(--size-4-2) var(--size-4-3);
+}
+
+.mineru-howto-steps {
+	margin: 0;
+	padding-inline-start: var(--size-4-5);
 	color: var(--text-normal);
-	margin: 0.5em 0 0.25em 0;
-	min-height: 1.4em;
+	font-size: var(--font-ui-small);
+	line-height: 1.5;
 }
 
-.mineru-status.is-success {
-	color: var(--text-success, var(--text-accent));
+.mineru-howto-steps li {
+	margin-bottom: var(--size-4-1);
 }
 
-.mineru-status.is-error {
-	color: var(--text-error, var(--text-accent-hover));
+.mineru-howto-steps li:last-child {
+	margin-bottom: 0;
 }
 
-.mineru-detail {
-	font-size: 0.85em;
-	color: var(--text-muted);
-	font-family: var(--font-monospace);
+.mineru-howto-steps .mineru-link-button {
+	margin-left: var(--size-4-2);
+}
+
+.mineru-token-desc {
+	overflow-wrap: break-word;
+}
+
+.mineru-token-link {
+	color: var(--text-accent);
+	text-decoration: underline;
 	word-break: break-all;
-	margin-bottom: 1em;
-	min-height: 1.2em;
 }
 
-/* Progress bar — small, thin, calm */
+/* Token 控件行：输入框拿剩余宽度，图标按钮不参与 flex 拉伸，窄窗自动折行。 */
+.setting-item-control.mineru-token-row {
+	flex-wrap: wrap;
+	justify-content: flex-end;
+	align-items: center;
+	gap: var(--size-4-2);
+}
+
+.mineru-token-input {
+	flex: 1 1 220px;
+	min-width: 160px;
+	max-width: 100%;
+	width: 260px;
+	font-family: var(--font-monospace);
+	font-size: var(--font-ui-small);
+}
+
+/* 点击 / 聚焦 / 明文态：输入框展开到整行，59 字符的 Token 能看全。 */
+.mineru-token-row.is-expanded .mineru-token-input {
+	flex-basis: 100%;
+	width: 100%;
+}
+
+.mineru-token-input.is-revealed {
+	box-shadow: inset 2px 0 0 var(--background-modifier-warning);
+}
+
+.mineru-token-input.is-invalid {
+	border-color: var(--background-modifier-error);
+	box-shadow: 0 0 0 1px var(--background-modifier-error);
+}
+
+/* 图标按钮固定为图标尺寸，窄窗下不再被拉成宽药丸。 */
+.setting-item-control.mineru-token-row .mineru-icon-button {
+	flex: 0 0 auto;
+	width: var(--input-height);
+	height: var(--input-height);
+	padding: 0;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+}
+
+.setting-item-control.mineru-token-row button {
+	margin: 0;
+}
+
+.mineru-token-note {
+	flex: 1 0 100%;
+	text-align: right;
+	margin-top: 0;
+	font-size: var(--font-ui-smaller);
+	color: var(--text-muted);
+}
+
+/* ---------- Progress modal ---------- */
+
+.mineru-path {
+	font-family: var(--font-monospace);
+	font-size: var(--font-ui-small);
+	color: var(--text-muted);
+	word-break: break-all;
+	margin-bottom: var(--size-4-2);
+}
+
+/* 阶段轨道：准备 → 上传 → 解析 → 合并 → 写入 */
+.mineru-stages {
+	display: flex;
+	gap: var(--size-4-2);
+	list-style: none;
+	margin: 0 0 var(--size-4-3) 0;
+	padding: 0;
+}
+
+.mineru-stage {
+	display: flex;
+	align-items: center;
+	gap: var(--size-4-1);
+	flex: 1 1 0;
+	min-width: 0;
+	font-size: var(--font-ui-smaller);
+	color: var(--text-faint);
+}
+
+.mineru-stage-marker {
+	flex: 0 0 auto;
+	width: var(--size-4-2);
+	height: var(--size-4-2);
+	border-radius: 50%;
+	background-color: var(--background-modifier-border);
+}
+
+.mineru-stage.is-done {
+	color: var(--text-muted);
+}
+
+.mineru-stage.is-done .mineru-stage-marker {
+	background-color: var(--interactive-accent);
+	opacity: 0.55;
+}
+
+.mineru-stage.is-current {
+	color: var(--text-normal);
+	font-weight: 600;
+}
+
+.mineru-stage.is-current .mineru-stage-marker {
+	background-color: var(--interactive-accent);
+	opacity: 1;
+}
+
 .mineru-progress {
 	width: 100%;
-	height: 4px;
-	background-color: var(--background-secondary);
-	border-radius: 2px;
+	height: var(--size-4-1);
+	background-color: var(--background-modifier-border);
+	border-radius: var(--radius-s);
 	overflow: hidden;
-	margin: 0.5em 0 1.25em 0;
+	margin: 0 0 var(--size-4-3) 0;
 }
 
 .mineru-progress-bar {
@@ -69,7 +202,7 @@
 	height: 100%;
 	background-color: var(--interactive-accent);
 	transition: width 0.3s ease-out;
-	border-radius: 2px;
+	border-radius: var(--radius-s);
 }
 
 /* Full width while indeterminate. JS clears the inline width when entering
@@ -95,39 +228,290 @@
 	}
 }
 
-/* Action button row — keep it tidy */
+.mineru-status {
+	font-size: var(--font-ui-medium);
+	font-weight: 600;
+	color: var(--text-normal);
+	margin: 0 0 var(--size-4-1) 0;
+	min-height: 1.4em;
+}
+
+.mineru-status.is-success {
+	color: var(--text-success);
+}
+
+.mineru-status.is-error {
+	color: var(--text-error);
+}
+
+.mineru-status.is-warning {
+	color: var(--text-warning);
+}
+
+.mineru-failure {
+	margin: 0 0 var(--size-4-2) 0;
+}
+
+.mineru-failure-message {
+	font-size: var(--font-ui-small);
+	color: var(--text-normal);
+	margin-bottom: var(--size-4-1);
+}
+
+.mineru-failure-next {
+	font-size: var(--font-ui-smaller);
+	color: var(--text-muted);
+}
+
+.mineru-meta {
+	font-size: var(--font-ui-smaller);
+	color: var(--text-muted);
+	margin-bottom: var(--size-4-1);
+}
+
+.mineru-detail {
+	font-size: var(--font-ui-small);
+	color: var(--text-muted);
+	font-family: var(--font-monospace);
+	word-break: break-all;
+	margin-bottom: var(--size-4-2);
+	min-height: 1.2em;
+}
+
 .mineru-actions {
 	display: flex;
-	gap: 0.5em;
+	flex-wrap: wrap;
+	gap: var(--size-4-2);
+	align-items: center;
 	justify-content: flex-end;
-	margin-top: 1em;
+	margin-top: var(--size-4-4);
 }
 
 .mineru-actions button {
 	margin: 0;
 }
 
-/* Tiny explanatory note under the action row */
+/* 「后台运行」是"我不想盯着它"的动作，与「取消」分开放到左侧。 */
+.mineru-action-left {
+	margin-right: auto;
+}
+
 .mineru-hint {
-	margin-top: 1em;
-	color: var(--text-faint);
-	font-size: 0.8em;
-	font-style: italic;
+	margin-top: var(--size-4-3);
+	color: var(--text-muted);
+	font-size: var(--font-ui-smaller);
+	font-style: normal;
 }
 
 /* ---------- Conflict modal ---------- */
 
+.mineru-conflict-warning {
+	display: flex;
+	align-items: flex-start;
+	gap: var(--size-4-2);
+	margin-bottom: var(--size-4-2);
+}
+
+.mineru-conflict-warning-icon {
+	flex: 0 0 auto;
+	display: inline-flex;
+	color: var(--text-error);
+}
+
+.mineru-conflict-warning p {
+	margin: 0;
+}
+
+.mineru-conflict-target {
+	display: flex;
+	flex-direction: column;
+	gap: var(--size-4-1);
+	margin: var(--size-4-2) 0 0 0;
+}
+
+.mineru-conflict-target-label {
+	font-size: var(--font-ui-smaller);
+	color: var(--text-muted);
+}
+
 .mineru-conflict-path {
+	display: block;
+	width: fit-content;
+	max-width: 100%;
 	background-color: var(--background-secondary);
-	border: 1px solid var(--background-modifier-border);
-	border-radius: 4px;
-	padding: 0.5em 0.75em;
+	border-radius: var(--radius-s);
+	padding: var(--size-4-1) var(--size-4-2);
 	font-family: var(--font-monospace);
-	font-size: 0.85em;
+	font-size: var(--font-ui-small);
 	color: var(--text-normal);
 	white-space: pre-wrap;
 	word-break: break-all;
-	margin: 0.5em 0 1em 0;
+	margin: 0;
 	max-height: 6em;
 	overflow-y: auto;
+}
+
+/* ---------- Notices ---------- */
+
+.mineru-notice {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--size-4-2);
+}
+
+.mineru-notice-icon {
+	display: inline-flex;
+	flex: 0 0 auto;
+}
+
+.mineru-notice-icon.is-info {
+	color: var(--text-accent);
+}
+
+.mineru-notice-icon.is-success {
+	color: var(--text-success);
+}
+
+.mineru-notice-icon.is-error {
+	color: var(--text-error);
+}
+
+.mineru-notice-icon.is-warning {
+	color: var(--text-warning);
+}
+
+.mineru-notice-text {
+	flex: 1 1 auto;
+	min-width: 0;
+	overflow-wrap: break-word;
+}
+
+.mineru-notice-actions {
+	flex: 1 0 100%;
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--size-4-2);
+	justify-content: flex-end;
+	margin-top: var(--size-4-1);
+}
+
+.mineru-notice-actions button {
+	margin: 0;
+}
+
+/* ---------- Failure details / log modal ---------- */
+
+.mineru-log-message {
+	display: flex;
+	align-items: flex-start;
+	gap: var(--size-4-2);
+	margin-bottom: var(--size-4-3);
+}
+
+.mineru-log-message-icon {
+	flex: 0 0 auto;
+	display: inline-flex;
+	color: var(--text-error);
+}
+
+.mineru-log-message-text {
+	color: var(--text-normal);
+}
+
+.mineru-log-next {
+	background-color: var(--background-secondary);
+	border-radius: var(--radius-s);
+	padding: var(--size-4-2) var(--size-4-3);
+	margin-bottom: var(--size-4-3);
+}
+
+.mineru-log-label {
+	font-size: var(--font-ui-smaller);
+	font-weight: 600;
+	color: var(--text-muted);
+	margin-bottom: var(--size-4-1);
+}
+
+.mineru-log-next-text {
+	font-size: var(--font-ui-small);
+	color: var(--text-normal);
+}
+
+.mineru-log-details {
+	margin-bottom: var(--size-4-3);
+}
+
+.mineru-log-dl {
+	display: grid;
+	grid-template-columns: max-content 1fr;
+	gap: var(--size-4-1) var(--size-4-3);
+	margin: 0;
+	font-size: var(--font-ui-small);
+}
+
+.mineru-log-dl dt {
+	color: var(--text-muted);
+}
+
+.mineru-log-dl dd {
+	margin: 0;
+	color: var(--text-normal);
+	font-family: var(--font-monospace);
+	word-break: break-all;
+}
+
+.mineru-log-log {
+	margin-bottom: var(--size-4-2);
+}
+
+.mineru-log-pre {
+	margin: 0;
+	padding: var(--size-4-2) var(--size-4-3);
+	background-color: var(--background-secondary);
+	border-radius: var(--radius-s);
+	font-family: var(--font-monospace);
+	font-size: var(--font-ui-smaller);
+	color: var(--text-normal);
+	white-space: pre-wrap;
+	word-break: break-all;
+	max-height: 12em;
+	overflow-y: auto;
+}
+
+/* ---------- File picker ---------- */
+
+.mineru-picker-name {
+	color: var(--text-normal);
+}
+
+.mineru-picker-path {
+	color: var(--text-muted);
+	font-size: var(--font-ui-smaller);
+}
+
+/* ---------- Reduced motion ---------- */
+
+@media (prefers-reduced-motion: reduce) {
+	.mineru-progress-bar {
+		transition: none;
+	}
+
+	.mineru-progress.is-indeterminate .mineru-progress-bar {
+		animation: none;
+		opacity: 0.6;
+	}
+}
+
+/* ---------- Touch targets (移动端 / 触控屏 ≥ 44px) ---------- */
+
+@media (pointer: coarse) {
+	.mineru-actions button,
+	.mineru-notice-actions button,
+	.mineru-link-button,
+	.setting-item-control.mineru-token-row .mineru-icon-button,
+	.setting-item-control.mineru-token-row button {
+		min-height: 44px;
+		min-width: 44px;
+	}
 }

@@ -47,6 +47,18 @@ export function resolveModelVersion(
 /** MinerU API base URL. */
 export const MINERU_BASE_URL = 'https://mineru.net';
 
+/**
+ * 申请 / 查看 API Token 的页面。
+ *
+ * 实测 2026-12-31：`/apiManage/apiManage` 是 Next.js 的 404 路由；
+ * `/apiManage/token` 预加载了真实的 `apiManage/token/page` 构建块，是 Token 页。
+ * 旧的重复路径曾出现在设置页描述里。
+ */
+export const MINERU_TOKEN_URL = 'https://mineru.net/apiManage/token';
+
+/** 设置页 / 命令面板里指向本插件 id（manifest.id）的稳定常量。 */
+export const PLUGIN_ID = 'mineru-converter';
+
 /** Maximum allowed file size in bytes (MinerU hard limit). */
 export const MAX_FILE_SIZE = 200 * 1024 * 1024; // 200 MB
 
@@ -130,6 +142,8 @@ export const MAX_EMPTY_POLLS = 8;
 
 /** Plugin command IDs (kept stable, never rename after release). */
 export const COMMAND_ID_CONVERT_FILE = 'mineru-convert-file';
+/** 始终可用的入口：从 Vault 里挑一个受支持的文件再转换。 */
+export const COMMAND_ID_CONVERT_FILE_PICKER = 'mineru-convert-file-picker';
 
 /** `data_id` prefix used in single-file flow to identify our batch. */
 export const SINGLE_FILE_DATA_ID = '0';

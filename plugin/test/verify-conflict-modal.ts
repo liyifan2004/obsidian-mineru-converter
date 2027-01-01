@@ -13,6 +13,7 @@ import { promptConflict } from '../src/ui/ConflictModal';
 import {
 	__createdConfirmationModals,
 	__setLanguage,
+	collectRecords,
 	collectVisibleContent,
 } from './mocks/obsidian';
 
@@ -44,9 +45,21 @@ for (const lang of ['zh-cn', 'en'] as const) {
 	const visible = collectVisibleContent(modal.contentEl);
 	const pathEntries = visible.filter((v) => v.includes(MD_PATH));
 	check(
-		`${lang}: 路径只展示一次（<pre>）`,
-		pathEntries.length === 1 && pathEntries[0]!.startsWith('pre|'),
+		`${lang}: 路径只展示一次（行内 <code> + 标签，S11）`,
+		pathEntries.length === 1 && pathEntries[0]!.startsWith('code|'),
 		`got ${JSON.stringify(pathEntries)}`,
+	);
+	check(
+		`${lang}: 目标文件带小标签`,
+		visible.some((v) => v.includes(lang === 'zh-cn' ? '将被覆盖的文件' : 'File to be overwritten')),
+		JSON.stringify(visible),
+	);
+	check(
+		`${lang}: 弹窗正文有警示图标（颜色以外的第二通道，F9）`,
+		modal.contentEl
+			.querySelector !== undefined &&
+			JSON.stringify(collectRecords(modal.contentEl)).includes('icon-triangle-alert'),
+		JSON.stringify(collectRecords(modal.contentEl)),
 	);
 
 	const desc = visible.find((v) => v.startsWith('p|')) ?? '';
@@ -68,9 +81,16 @@ for (const lang of ['zh-cn', 'en'] as const) {
 		`cancel=${cancel?.initialFocus} overwrite=${overwrite?.initialFocus}`,
 	);
 	check(
-		`${lang}: 覆盖按钮带警示图标`,
-		overwrite?.icon === 'alert-triangle',
+		`${lang}: 覆盖按钮带警示图标（lucide 新名 triangle-alert）`,
+		overwrite?.icon === 'triangle-alert',
 		`got ${overwrite?.icon}`,
+	);
+	check(
+		`${lang}: 跳过按钮文案写明跳过什么（S12）`,
+		modal.buttons.some((b) =>
+			lang === 'zh-cn' ? b.text === '跳过，不转换' : b.text === "Skip, don't convert",
+		),
+		JSON.stringify(modal.buttons.map((b) => b.text)),
 	);
 
 	// 点取消 → 解析为 cancel。

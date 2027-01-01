@@ -147,16 +147,20 @@ export class PluginSettingTab {
 	}
 }
 
+export const __createdNotices: Notice[] = [];
+
 export class Notice {
+	hidden = false;
+
 	constructor(
 		public message: string | DocumentFragment,
 		public timeout?: number,
 	) {
-		/* noop */
+		__createdNotices.push(this);
 	}
 
 	hide(): void {
-		/* noop */
+		this.hidden = true;
 	}
 }
 
@@ -192,6 +196,10 @@ export class Vault {
 		return null;
 	}
 
+	getFiles(): TFile[] {
+		return [];
+	}
+
 	async create(_path: string, _content: string): Promise<TFile> {
 		return new TFile();
 	}
@@ -201,6 +209,8 @@ export class Vault {
 	}
 }
 
+export const __createdModals: Modal[] = [];
+
 export class Modal {
 	app!: App;
 	contentEl: HTMLElement = createContainerEl();
@@ -209,6 +219,7 @@ export class Modal {
 
 	constructor(app: App) {
 		this.app = app;
+		__createdModals.push(this);
 	}
 
 	open(): void {
@@ -224,6 +235,43 @@ export class Modal {
 	}
 
 	onClose(): void {
+		/* noop */
+	}
+}
+
+export const __createdSuggestModals: SuggestModal<unknown>[] = [];
+
+/** SuggestModal 桩 —— 文件选择器入口用。 */
+export class SuggestModal<T> extends Modal {
+	limit = 100;
+	emptyStateText = '';
+	placeholder = '';
+	instructions: unknown = null;
+	inputEl: HTMLElement = createContainerEl();
+	resultContainerEl: HTMLElement = createContainerEl();
+
+	constructor(app: App) {
+		super(app);
+		__createdSuggestModals.push(this as unknown as SuggestModal<unknown>);
+	}
+
+	setPlaceholder(placeholder: string): void {
+		this.placeholder = placeholder;
+	}
+
+	setInstructions(instructions: unknown): void {
+		this.instructions = instructions;
+	}
+
+	getSuggestions(_query: string): T[] | Promise<T[]> {
+		return [];
+	}
+
+	renderSuggestion(_value: T, _el: HTMLElement): void {
+		/* noop */
+	}
+
+	onChooseSuggestion(_value: T, _evt: unknown): void {
 		/* noop */
 	}
 }
@@ -359,6 +407,27 @@ export class MenuItem {
 	}
 }
 
+/** setIcon —— 把 lucide 图标名记成元素上的类名，方便断言。 */
+export function setIcon(parent: HTMLElement, icon: string): void {
+	parent.addClass(`icon-${icon}`);
+	parent.setAttribute('data-icon', icon);
+}
+
+/**
+ * 全局 createFragment 的桩（Obsidian 把它注入到全局）。
+ * 返回一个容器元素充当 DocumentFragment —— 支持 createEl / createDiv / createSpan。
+ */
+export function createFragment(
+	callback?: (el: DocumentFragment) => void,
+): DocumentFragment {
+	const frag = createContainerEl();
+	callback?.(frag as unknown as DocumentFragment);
+	return frag as unknown as DocumentFragment;
+}
+
+// src 里直接调用全局 createFragment；Node 环境没有 Obsidian 注入，这里补上。
+(globalThis as { createFragment?: unknown }).createFragment ??= createFragment;
+
 /** 与 Obsidian 一致：统一分隔符、去掉首尾斜杠。 */
 export function normalizePath(input: string): string {
 	return String(input ?? '')
@@ -417,6 +486,7 @@ export function createContainerEl(): HTMLElement {
 			toggleClass(cls: string, on: boolean) {
 				if (on) el.classes.add(cls);
 				else el.classes.delete(cls);
+				(el as unknown as { __syncOwnClass?: () => void }).__syncOwnClass?.();
 			},
 			hasClass(cls: string) {
 				return el.classes.has(cls);
@@ -448,11 +518,36 @@ export function createContainerEl(): HTMLElement {
 			getAttribute(name: string): string | null {
 				return el.attrs[name] ?? null;
 			},
-			addEventListener(_type: string, _cb: unknown) {
-				/* noop */
+			listeners: {} as Record<
+				string,
+				Array<(...args: unknown[]) => unknown>
+			>,
+			dataset: {} as Record<string, string>,
+			addEventListener(type: string, cb: (...args: unknown[]) => unknown) {
+				(el.listeners[type] ??= []).push(cb);
 			},
-			removeEventListener(_type: string, _cb: unknown) {
-				/* noop */
+			removeEventListener(
+				type: string,
+				cb: (...args: unknown[]) => unknown,
+			) {
+				const list = el.listeners[type];
+				if (!list) return;
+				el.listeners[type] = list.filter((fn) => fn !== cb);
+			},
+			dispatch(type: string, event?: unknown) {
+				const evt = event ?? {
+					preventDefault() {
+						/* noop */
+					},
+					stopPropagation() {
+						/* noop */
+					},
+					target: el,
+				};
+				for (const cb of el.listeners[type] ?? []) cb(evt);
+			},
+			click() {
+				el.dispatch('click');
 			},
 			querySelector(_sel: string): HTMLElement | null {
 				return null;
@@ -613,6 +708,8 @@ export class Setting {
 	name?: string;
 	desc?: string;
 	heading = false;
+	/** 原生内联校验错误（Setting.setErrorMessage 的记录）。 */
+	errorMessage: string | null = null;
 
 	constructor(el: unknown) {
 		__createdSettings.push(this);
@@ -648,11 +745,21 @@ export class Setting {
 		if (desc) {
 			this.descEl.addClass('setting-item-description');
 			this.descEl.setText(desc);
-			this.infoEl.createDiv({
-				cls: 'setting-item-description',
+			// 与真实 DOM 一致：描述画在 descEl 里（render 可以 empty 后重建）。
+			(
+				this.descEl as unknown as { __visible: ElementRecord[] }
+			).__visible.push({
+				tag: 'div',
 				text: desc,
+				cls: 'setting-item-description',
+				options: [],
 			});
 		}
+		return this;
+	}
+
+	setErrorMessage(message: string | null): this {
+		this.errorMessage = message;
 		return this;
 	}
 
@@ -748,6 +855,11 @@ export class Setting {
 		return this;
 	}
 
+	addExtraButton(cb?: (b: unknown) => void): this {
+		cb?.(makeExtraButtonStub(this));
+		return this;
+	}
+
 	addDropdown(cb?: (d: unknown) => void): this {
 		cb?.(makeDropdownStub(this));
 		return this;
@@ -755,8 +867,25 @@ export class Setting {
 }
 
 /** 记录下来的控件 —— 断言「某个控件还在」时用。 */
+export interface RecordedInput {
+	type: string;
+	value: string;
+	placeholder?: string;
+	__change?: (value: string) => unknown;
+	__focusCalled?: boolean;
+	dataset: Record<string, string>;
+	hasClass(cls: string): boolean;
+	addClass(...cls: string[]): void;
+	removeClass(...cls: string[]): void;
+	setAttribute(name: string, value: string): void;
+	removeAttribute(name: string): void;
+	getAttribute(name: string): string | null;
+	focus(): void;
+	dispatch(type: string): void;
+}
+
 export interface RecordedControl {
-	kind: 'button' | 'toggle' | 'text' | 'dropdown';
+	kind: 'button' | 'toggle' | 'text' | 'dropdown' | 'extra';
 	name?: string;
 	/** 按钮 / 开关的文案 */
 	text?: string;
@@ -770,8 +899,14 @@ export interface RecordedControl {
 	attrs?: Record<string, string>;
 	/** 按钮的点击回调（测试可直接调用）。 */
 	click?: () => unknown;
-	/** 文本输入控件的 inputEl 引用（测试可直接读/改 type）。 */
-	input?: { type: string };
+	/** 按钮当前是否被禁用。 */
+	disabled?: boolean;
+	/** 按钮是否是强调按钮（mod-cta）。 */
+	cta?: boolean;
+	/** 文本输入控件的 inputEl 引用（测试可直接读/改 type / 触发输入）。 */
+	input?: RecordedInput;
+	/** ExtraButtonComponent 的按钮元素。 */
+	extraSettingsEl?: HTMLElement;
 }
 
 export const __createdControls: RecordedControl[] = [];
@@ -835,10 +970,12 @@ function makeButtonStub(setting: Setting): unknown {
 			rec.click = cb;
 			return this;
 		},
-		setDisabled(_v: boolean) {
+		setDisabled(value: boolean) {
+			rec.disabled = value;
 			return this;
 		},
 		setCta() {
+			rec.cta = true;
 			return this;
 		},
 	};
@@ -870,17 +1007,19 @@ function makeTextStub(setting: Setting): unknown {
 		text: '',
 		options: [],
 	};
-	const inputEl = {
-		type: 'text',
-		autocomplete: '',
-		spellcheck: false,
-		attrs: {} as Record<string, string>,
-		focus() {
-			/* noop */
-		},
-		setAttribute(name: string, value: string) {
-			this.attrs[name] = value;
-		},
+	const inputEl = createContainerEl() as unknown as RecordedInput & {
+		focus(): void;
+		setSelectionRange(start: number, end: number): void;
+	};
+	inputEl.type = 'text';
+	inputEl.value = '';
+	inputEl.placeholder = '';
+	inputEl.focus = () => {
+		inputEl.__focusCalled = true;
+		inputEl.dispatch('focus');
+	};
+	inputEl.setSelectionRange = (start: number, end: number) => {
+		inputEl.dataset.selection = `${start},${end}`;
 	};
 	rec.input = inputEl;
 	__createdControls.push(rec);
@@ -889,12 +1028,53 @@ function makeTextStub(setting: Setting): unknown {
 		inputEl,
 		setPlaceholder(text: string) {
 			rec.text = text;
+			inputEl.placeholder = text;
 			return this;
 		},
-		setValue(_v: string) {
+		setValue(v: string) {
+			inputEl.value = v;
 			return this;
 		},
-		onChange(_cb: unknown) {
+		onChange(cb: (value: string) => unknown) {
+			inputEl.__change = cb;
+			return this;
+		},
+	};
+}
+
+function makeExtraButtonStub(setting: Setting): unknown {
+	const rec: RecordedControl = {
+		kind: 'extra',
+		name: setting.name,
+		text: '',
+		options: [],
+		attrs: {},
+	};
+	__createdControls.push(rec);
+	const buttonEl = setting.controlEl.createEl('button', {
+		cls: 'clickable-icon',
+	});
+	rec.attrs = (
+		buttonEl as unknown as { attrs: Record<string, string> }
+	).attrs;
+	rec.extraSettingsEl = buttonEl;
+	return {
+		extraSettingsEl: buttonEl,
+		setIcon(name: string) {
+			rec.icon = name;
+			buttonEl.addClass(`icon-${name}`);
+			return this;
+		},
+		setTooltip(text: string) {
+			rec.tooltip = text;
+			return this;
+		},
+		setDisabled(value: boolean) {
+			rec.disabled = value;
+			return this;
+		},
+		onClick(cb: () => unknown) {
+			rec.click = cb;
 			return this;
 		},
 	};

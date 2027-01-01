@@ -15,6 +15,24 @@ import { t } from '../i18n/helpers';
 
 const log = new Logger('DocumentConverter');
 
+/**
+ * 文档转换层自己产生的、写给用户看的错误（本地化的可操作提示，或"第 N/M 部分失败"）。
+ *
+ * 与 API 层的 {@link MinerUError} 分开，是因为这里的 message 已经是本地化文案，
+ * 不能再交给 `localizeApiError` 二次翻译。`code` 与 `settingsRelated` 供失败态
+ * 决定是否给出「打开设置」入口（例如自动拆分关闭导致的超页数错误）。
+ */
+export class ConversionError extends Error {
+	constructor(
+		message: string,
+		readonly code: 'page-limit' | 'part-failed',
+		readonly settingsRelated: boolean = false,
+	) {
+		super(message);
+		this.name = 'ConversionError';
+	}
+}
+
 export interface DocumentConverterOptions {
 	/**
 	 * When true, a PDF longer than {@link maxPagesPerPart} is split, parsed in
@@ -141,11 +159,12 @@ export class DocumentConverter {
 				// Markdown would look fine but silently drop pages, which is
 				// worse than an explicit error.
 				if (isPageLimitError(err)) {
-					throw new Error(t('pdfPageLimitUnsplittable'));
+					throw new ConversionError(t('pdfPageLimitUnsplittable'), 'page-limit');
 				}
 				if (err instanceof MinerUError) {
-					throw new Error(
+					throw new ConversionError(
 						t('partFailed')(part.index, totalParts, localizeApiError(err)),
+						'part-failed',
 					);
 				}
 				throw err;
@@ -192,7 +211,13 @@ export class DocumentConverter {
 				: await this.client.convertSingleFile(file, o);
 		} catch (err) {
 			if (isAbort(err)) throw err;
-			if (isPageLimitError(err)) throw new Error(this.limitHint(reason));
+			if (isPageLimitError(err)) {
+				throw new ConversionError(
+					this.limitHint(reason),
+					'page-limit',
+					reason === 'auto-split-off',
+				);
+			}
 			throw err;
 		}
 	}

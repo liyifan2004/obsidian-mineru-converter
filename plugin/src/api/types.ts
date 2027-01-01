@@ -68,6 +68,8 @@ export interface ApiResponse<T> {
 
 /** Progress phase emitted by MinerUClient / DocumentConverter. */
 export type ProgressPhase =
+	/** UI-only initial phase, before the converter emits its first update. */
+	| 'preparing'
 	/** Local: counting pages and deciding whether the PDF must be split. */
 	| 'inspecting'
 	/** Local: writing the split PDF parts. */

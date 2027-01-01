@@ -2,9 +2,10 @@
  * verify-settings-parity.ts —— 设置页（声明式，1.13+ 唯一路径）的内容守卫。
  *
  * 设置页只用声明式 `getSettingDefinitions()`（minAppVersion 1.13.0）。
- * 旧的命令式 display() 路径已删除，所以这里直接渲染声明式定义，并断言
- * 用户能感知的内容（行名、行描述、控件、按钮图标与 aria 状态），中文与
- * 英文两份 locale 都跑一遍，防止只改中文漏英文。
+ * 这里直接渲染声明式定义，断言用户能感知、且 Wave 2 评审明确要求的内容：
+ * 单分组无标题、使用说明是有序列表信息块、Token 行可点链接 / 内联校验 /
+ * 可展开 / 复制 / 显示隐藏按钮的空值禁用态。中英文两份 locale 都跑一遍，
+ * 防止只改中文漏英文。
  *
  * Run: esbuild-bundle to ESM, then `node` it.
  */
@@ -12,13 +13,15 @@ import { MinerUConverterSettingTab, DEFAULT_SETTINGS } from '../src/settings';
 import {
 	Setting,
 	__createdControls,
+	__createdNotices,
 	__createdSettings,
 	__setLanguage,
-	collectControls,
+	collectRecords,
 	collectVisibleContent,
 	createContainerEl,
 	type RecordedControl,
 } from './mocks/obsidian';
+import { MINERU_TOKEN_URL } from '../src/utils/constants';
 
 let failures = 0;
 function check(label: string, cond: boolean, extra = ''): void {
@@ -29,27 +32,27 @@ function check(label: string, cond: boolean, extra = ''): void {
 	}
 }
 
-type CountingPlugin = {
+type FakePlugin = {
 	settings: typeof DEFAULT_SETTINGS;
-	saveSettings: () => Promise<void>;
 	saveCount: number;
+	saveSettings: () => Promise<void>;
 };
 
-function makePlugin(): CountingPlugin {
-	const plugin = {
+function makePlugin(): FakePlugin {
+	const plugin: FakePlugin = {
 		settings: { ...DEFAULT_SETTINGS },
 		saveCount: 0,
 		saveSettings: async () => {
 			plugin.saveCount++;
 		},
 	};
-	return plugin as unknown as CountingPlugin;
+	return plugin;
 }
 
-function makeTab(): MinerUConverterSettingTab {
+function makeTab(plugin: FakePlugin): MinerUConverterSettingTab {
 	const tab = new MinerUConverterSettingTab(
 		{} as unknown as ConstructorParameters<typeof MinerUConverterSettingTab>[0],
-		makePlugin() as unknown as ConstructorParameters<typeof MinerUConverterSettingTab>[1],
+		plugin as unknown as ConstructorParameters<typeof MinerUConverterSettingTab>[1],
 	);
 	tab.containerEl = createContainerEl();
 	return tab;
@@ -70,19 +73,23 @@ interface DefinitionGroup {
 interface RenderedRow {
 	name: string;
 	desc: string;
-	content: string[];
-	controls: string[];
 	host: Setting;
+	descVisible: string[];
 }
 
-function renderRows(): { headings: string[]; rows: RenderedRow[] } {
-	__createdSettings.length = 0;
+function renderRows(plugin: FakePlugin): {
+	headings: string[];
+	rows: RenderedRow[];
+} {
+	__createdSettingsReset();
 	__createdControls.length = 0;
-	const tab = makeTab();
+	const tab = makeTab(plugin);
 	const defs = tab.getSettingDefinitions() as unknown as DefinitionGroup[];
 	const rows: RenderedRow[] = [];
+	const headings: string[] = [];
 
 	for (const group of defs) {
+		if (group.heading) headings.push(group.heading);
 		for (const item of group.items ?? []) {
 			const host = new Setting(createContainerEl());
 			if (item.name) host.setName(item.name);
@@ -92,36 +99,45 @@ function renderRows(): { headings: string[]; rows: RenderedRow[] } {
 			rows.push({
 				name: item.name ?? '',
 				desc: item.desc ?? '',
-				content: [
-					...collectVisibleContent(host.infoEl),
-					...collectVisibleContent(host.controlEl),
-				],
-				controls: collectControls(host.controlEl),
 				host,
+				descVisible: collectVisibleContent(host.descEl),
 			});
 		}
 	}
-	const headings = defs.map((d) => d.heading ?? '').filter((h) => h !== '');
 	return { headings, rows };
 }
 
-function controlsOfLanguage(lang: 'zh-cn' | 'en'): {
-	rows: RenderedRow[];
-	controls: RecordedControl[];
-	headings: string[];
-	tokenRow: RenderedRow;
-} {
-	__setLanguage(lang);
-	__createdControls.length = 0;
-	const { headings, rows } = renderRows();
-	const controls = [...__createdControls];
-	const tokenRow = rows[1]!;
-	return { rows, controls, headings, tokenRow };
+// Setting 桩会把每一行推进 __createdSettings；这里不需要它，但保持数组短小。
+function __createdSettingsReset(): void {
+	__createdSettings.length = 0;
+}
+
+/** 在 mock 元素树里按 tag + 文本找元素。 */
+function findElement(
+	root: HTMLElement,
+	tag: string,
+	text?: string,
+): HTMLElement | null {
+	const node = root as unknown as {
+		tagName?: string;
+		textContent?: string;
+		children?: HTMLElement[];
+	};
+	if (
+		node.tagName === tag &&
+		(text === undefined || node.textContent === text)
+	) {
+		return root;
+	}
+	for (const child of node.children ?? []) {
+		const found = findElement(child, tag, text);
+		if (found) return found;
+	}
+	return null;
 }
 
 const EXPECTED = {
 	'zh-cn': {
-		heading: '文档转换',
 		names: [
 			'使用说明',
 			'API Token',
@@ -134,11 +150,16 @@ const EXPECTED = {
 		showToken: '显示 Token',
 		hideToken: '隐藏 Token',
 		testConnection: '测试连接',
+		fillToken: '去填 Token',
+		copyToken: '复制 Token',
+		tokenPlaceholder: '粘贴 mineru.net 的 API Token',
+		tokenRequired: 'MinerU：请先填入 API Token。',
 		hintMarker: '打开 Markdown',
+		howtoCommandMarker: '转换文件为 Markdown…',
 		tokenDescMarker: '明文',
+		securityNote: '同步到你不信任的位置',
 	},
 	en: {
-		heading: 'Conversion',
 		names: [
 			'How to use',
 			'API token',
@@ -151,64 +172,85 @@ const EXPECTED = {
 		showToken: 'Show token',
 		hideToken: 'Hide token',
 		testConnection: 'Test connection',
-		hintMarker: 'Open Markdown',
+		fillToken: 'Fill in token',
+		copyToken: 'Copy token',
+		tokenPlaceholder: 'Paste your API token from mineru.net',
+		tokenRequired: 'MinerU: paste your API token first.',
+		hintMarker: 'open Markdown',
+		howtoCommandMarker: 'convert a file to Markdown…',
 		tokenDescMarker: 'plain text',
+		securityNote: 'Do not sync this vault',
 	},
 } as const;
 
 for (const lang of ['zh-cn', 'en'] as const) {
 	const expected = EXPECTED[lang];
-	const { rows, controls, headings, tokenRow } = controlsOfLanguage(lang);
+	__setLanguage(lang);
+	const plugin = makePlugin();
+	const { headings, rows } = renderRows(plugin);
+	const controls = [...__createdControls];
 
-	check(`${lang}: 只有一个分组标题`, headings.length === 1, `got ${JSON.stringify(headings)}`);
-	check(`${lang}: 分组标题正确`, headings[0] === expected.heading, `got ${headings[0]}`);
+	// --- 分组与行 ---
 	check(
-		`${lang}: 7 行设置齐全`,
-		rows.length === 7,
-		`got ${rows.length}`,
+		`${lang}: 只有一个分组且不加标题（官方规则 / Wave 2 裁定）`,
+		headings.length === 0,
+		`got ${JSON.stringify(headings)}`,
 	);
+	check(`${lang}: 7 行设置齐全`, rows.length === 7, `got ${rows.length}`);
 	check(
 		`${lang}: 行名与 locale 一致`,
 		JSON.stringify(rows.map((r) => r.name)) === JSON.stringify(expected.names),
 		`got ${JSON.stringify(rows.map((r) => r.name))}`,
 	);
 	check(
-		`${lang}: 每行都有描述`,
-		rows.every((r) => r.desc.trim().length > 0),
+		`${lang}: 除使用说明外每行都有描述文字`,
+		rows.slice(1).every((r) => r.desc.trim().length > 0),
+		JSON.stringify(rows.slice(1).map((r) => r.desc)),
 	);
 
-	// --- 使用说明：换行类 + 文案与实现一致 ---
+	// --- 使用说明：信息块 + 语义化 <ol>，4 步，含图片落点与命令面板入口 ---
 	const hintRow = rows[0]!;
+	const hintRecords = collectRecords(hintRow.host.descEl);
+	const liCount = hintRecords.filter((r) => r.tag === 'li').length;
+	check(`${lang}: 使用说明是 4 步的有序列表`, liCount === 4, `got ${liCount}`);
 	check(
-		`${lang}: 使用说明加了 mineru-howto 类（保留换行）`,
+		`${lang}: 使用说明包在信息块里`,
 		hintRow.host.descEl.hasClass('mineru-howto'),
 	);
+	const hintText = hintRow.descVisible.join(' ');
 	check(
-		`${lang}: 使用说明含 4 条编号步骤`,
-		hintRow.desc.split('\n').length === 4,
-		`got ${hintRow.desc.split('\n').length}`,
+		`${lang}: 使用说明提到图片落点 images/（S2）`,
+		hintText.includes('images/'),
+		hintText,
 	);
 	check(
 		`${lang}: 使用说明提到打开结果按钮`,
-		hintRow.desc.includes(expected.hintMarker),
-		hintRow.desc,
+		hintText.includes(expected.hintMarker),
+		hintText,
 	);
 	check(
-		`${lang}: 使用说明不再承诺「会询问是否打开」`,
-		!hintRow.desc.includes(lang === 'en' ? 'asked' : '询问'),
-		hintRow.desc,
+		`${lang}: 使用说明提到命令面板文件选择入口`,
+		hintText.includes(expected.howtoCommandMarker),
+		hintText,
 	);
+	check(`${lang}: 使用说明不再承诺「会询问是否打开」`, !hintText.includes('询问'));
+	const fillBtn = findElement(hintRow.host.descEl, 'button', expected.fillToken);
+	check(`${lang}: 使用说明第 1 步有「去填 Token」按钮`, fillBtn !== null);
 
-	// --- Token 行：输入框 + 眼睛按钮 + 测试连接按钮 ---
+	// --- Token 行 ---
+	const tokenRow = rows[1]!;
+	const input = controls.find((c) => c.kind === 'text')?.input;
+	check(`${lang}: Token 行有输入框`, input !== undefined);
 	check(
-		`${lang}: Token 行有输入框`,
-		tokenRow.controls.some((c) => c.startsWith('input|')),
-		`got ${JSON.stringify(tokenRow.controls)}`,
+		`${lang}: Token 输入框默认是 password 且等宽类已挂上`,
+		input?.type === 'password' &&
+			input?.hasClass('mineru-token-input') === true,
+		`type=${input?.type}`,
 	);
 	check(
-		`${lang}: Token 行有「测试连接」按钮`,
-		tokenRow.controls.some((c) => c.startsWith('button|') && c.includes(expected.testConnection)),
-		`got ${JSON.stringify(tokenRow.controls)}`,
+		`${lang}: 占位符是说明文字而非假 JWT（S8）`,
+		input?.placeholder === expected.tokenPlaceholder,
+		`got ${JSON.stringify(input?.placeholder)}`,
 	);
 	check(
 		`${lang}: Token 描述说明明文存储位置`,
@@ -216,39 +258,150 @@ for (const lang of ['zh-cn', 'en'] as const) {
 		tokenRow.desc,
 	);
 
-	const eye = controls.find((c) => c.kind === 'button' && c.icon === 'eye');
-	check(`${lang}: 有 Token 显示 / 隐藏按钮`, eye !== undefined);
-	if (eye) {
-		const input = controls.find((c) => c.kind === 'text')?.input;
-		check(`${lang}: Token 输入框默认是 password`, input?.type === 'password');
-		check(
-			`${lang}: 眼睛按钮初始 aria-pressed=false`,
-			eye.attrs?.['aria-pressed'] === 'false',
-			`got ${JSON.stringify(eye.attrs)}`,
-		);
-		check(`${lang}: 眼睛按钮初始 tooltip 是显示`, eye.tooltip === expected.showToken);
+	// 描述里的申请地址是可点链接，且地址已核对为 MINERU_TOKEN_URL。
+	const descRecords = collectRecords(tokenRow.host.descEl);
+	const link = descRecords.find((r) => r.tag === 'a');
+	check(
+		`${lang}: Token 描述包含可点链接`,
+		link !== undefined &&
+			link.text === MINERU_TOKEN_URL &&
+			link.attrs?.href === MINERU_TOKEN_URL &&
+			link.cls.includes('external-link'),
+		JSON.stringify(link),
+	);
+	check(
+		`${lang}: 申请地址不是重复的 apiManage/apiManage`,
+		!MINERU_TOKEN_URL.includes('/apiManage/apiManage') &&
+			!tokenRow.desc.includes('/apiManage/apiManage'),
+		MINERU_TOKEN_URL,
+	);
+	const tokenDescText = collectVisibleContent(tokenRow.host.descEl).join(' ');
+	check(
+		`${lang}: Token 描述文字完整`,
+		tokenDescText.includes(MINERU_TOKEN_URL) &&
+			tokenDescText.includes(expected.tokenDescMarker),
+		tokenDescText,
+	);
+	check(
+		`${lang}: 明文存储安全提示挪到输入框下方小字（F2）`,
+		collectVisibleContent(tokenRow.host.controlEl).some((v) =>
+			v.includes(expected.securityNote),
+		),
+		JSON.stringify(collectVisibleContent(tokenRow.host.controlEl)),
+	);
 
-		// 点一次：明文 + aria-pressed=true + 图标/文案切换
-		eye.click?.();
-		check(`${lang}: 点眼睛后输入框变为 text`, input?.type === 'text');
-		check(
-			`${lang}: 点眼睛后 aria-pressed=true`,
-			eye.attrs?.['aria-pressed'] === 'true',
-			`got ${JSON.stringify(eye.attrs)}`,
-		);
-		check(`${lang}: 点眼睛后图标变 eye-off`, eye.icon === 'eye-off');
-		check(`${lang}: 点眼睛后 tooltip 变隐藏`, eye.tooltip === expected.hideToken);
+	// 按钮：眼睛 + 复制是原生 extra（clickable-icon）按钮，测试连接是强调按钮。
+	const eye = controls.find(
+		(c) => c.kind === 'extra' && c.icon === 'eye',
+	);
+	const copy = controls.find((c) => c.kind === 'extra' && c.icon === 'copy');
+	const testBtn = controls.find(
+		(c) =>
+			c.kind === 'button' &&
+			c.text === expected.testConnection &&
+			c.cta === true,
+	);
+	check(`${lang}: 有 Token 显示 / 隐藏按钮（extra）`, eye !== undefined);
+	check(`${lang}: 有 Token 复制按钮（extra）`, copy !== undefined);
+	check(`${lang}: 测试连接按钮是强调按钮`, testBtn !== undefined);
 
-		// 再点一次：恢复隐藏
-		eye.click?.();
-		check(`${lang}: 再点一次恢复 password`, input?.type === 'password');
-		check(
-			`${lang}: 再点一次 aria-pressed=false`,
-			eye.attrs?.['aria-pressed'] === 'false',
-			`got ${JSON.stringify(eye.attrs)}`,
-		);
-		check(`${lang}: 再点一次图标变回 eye`, eye.icon === 'eye');
-	}
+	// 空 Token：眼睛 / 复制禁用（S7）；点测试连接 → 内联校验错误（F6）。
+	check(
+		`${lang}: 空 Token 时显示 / 隐藏按钮禁用`,
+		eye?.disabled === true,
+		`got ${JSON.stringify(eye?.disabled)}`,
+	);
+	check(
+		`${lang}: 空 Token 时复制按钮禁用`,
+		copy?.disabled === true,
+		`got ${JSON.stringify(copy?.disabled)}`,
+	);
+	__createdNotices.length = 0;
+	await testBtn?.click?.();
+	check(
+		`${lang}: 空 Token 点测试连接 → 内联错误落在 Token 行（F6）`,
+		tokenRow.host.errorMessage === expected.tokenRequired,
+		`got ${JSON.stringify(tokenRow.host.errorMessage)}`,
+	);
+	check(
+		`${lang}: 校验失败时输入框带 is-invalid 并被聚焦`,
+		input?.hasClass('is-invalid') === true && input?.__focusCalled === true,
+	);
+	check(
+		`${lang}: 字段级校验不再飘到右上角 Notice`,
+		__createdNotices.length === 0,
+		`got ${__createdNotices.length}`,
+	);
+
+	// 输入 Token：错误清除、按钮启用；点击眼睛展开并可看全。
+	if (input) input.value = '  token-123  ';
+	await input?.__change?.('  token-123  ');
+	check(
+		`${lang}: 输入变化后清除内联错误`,
+		tokenRow.host.errorMessage === null &&
+			input?.hasClass('is-invalid') === false,
+	);
+	check(
+		`${lang}: 有 Token 后显示 / 隐藏与复制按钮启用`,
+		eye?.disabled === false && copy?.disabled === false,
+		`eye=${eye?.disabled} copy=${copy?.disabled}`,
+	);
+	check(
+		`${lang}: Token 保存时 trim`,
+		plugin.settings.apiToken === 'token-123',
+		JSON.stringify(plugin.settings.apiToken),
+	);
+	check(
+		`${lang}: 眼睛按钮初始 aria-pressed=false 且 tooltip 是显示`,
+		eye?.attrs?.['aria-pressed'] === 'false' &&
+			eye?.tooltip === expected.showToken &&
+			eye?.attrs?.['data-tooltip-position'] === 'top',
+		JSON.stringify({ attrs: eye?.attrs, tooltip: eye?.tooltip }),
+	);
+
+	// 真实 DOM 里点按钮会把焦点从输入框移走（先触发 blur），mock 手动补上。
+	input?.dispatch('blur');
+	eye?.click?.();
+	check(`${lang}: 点眼睛后输入框变为 text`, input?.type === 'text');
+	check(
+		`${lang}: 明文态挂 is-revealed（左侧警示色条，S4）`,
+		input?.hasClass('is-revealed') === true,
+	);
+	check(
+		`${lang}: 明文态展开整行并把光标移到末尾（F3）`,
+		tokenRow.host.controlEl.hasClass('is-expanded') === true &&
+			input?.dataset.selection === '13,13',
+		JSON.stringify({
+			expanded: tokenRow.host.controlEl.hasClass('is-expanded'),
+			selection: input?.dataset.selection,
+		}),
+	);
+	check(
+		`${lang}: 点眼睛后 aria-pressed=true、图标 eye-off、tooltip 变隐藏`,
+		eye?.attrs?.['aria-pressed'] === 'true' &&
+			eye?.icon === 'eye-off' &&
+			eye?.tooltip === expected.hideToken,
+		JSON.stringify({ attrs: eye?.attrs, icon: eye?.icon }),
+	);
+
+	input?.dispatch('blur');
+	eye?.click?.();
+	check(
+		`${lang}: 再点一次恢复 password、aria-pressed=false、图标 eye、收起整行`,
+		input?.type === 'password' &&
+			eye?.attrs?.['aria-pressed'] === 'false' &&
+			eye?.icon === 'eye' &&
+			input?.hasClass('is-revealed') === false &&
+			tokenRow.host.controlEl.hasClass('is-expanded') === false,
+	);
+
+	// 「去填 Token」按钮聚焦输入框。
+	input!.__focusCalled = false;
+	fillBtn?.click?.();
+	check(
+		`${lang}: 「去填 Token」按钮把焦点放到输入框`,
+		Boolean(input?.__focusCalled),
+	);
 
 	// --- 下拉框与开关 ---
 	const dropdowns = controls.filter((c) => c.kind === 'dropdown');
@@ -265,6 +418,15 @@ for (const lang of ['zh-cn', 'en'] as const) {
 	);
 	const toggles = controls.filter((c) => c.kind === 'toggle');
 	check(`${lang}: 三个开关`, toggles.length === 3, `got ${toggles.length}`);
+
+	// 自动拆分的描述已压短（F2 / 不出现大块空洞）。
+	const autoSplitRow = rows[6]!;
+	check(
+		`${lang}: 自动拆分描述保留 images/ 落点且不超过两句`,
+		autoSplitRow.desc.includes('images/') &&
+			autoSplitRow.desc.split(/[.。]/).filter((s) => s.trim()).length <= 2,
+		autoSplitRow.desc,
+	);
 }
 
 // 恢复默认语言，避免影响后续（无状态，但保持整洁）。

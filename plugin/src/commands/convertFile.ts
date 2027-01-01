@@ -1,36 +1,30 @@
-import { Menu, Notice, TAbstractFile, TFile } from 'obsidian';
+import { Menu, TAbstractFile, TFile } from 'obsidian';
 import type MinerUConverterPlugin from '../main';
 import {
 	COMMAND_ID_CONVERT_FILE,
+	COMMAND_ID_CONVERT_FILE_PICKER,
 	MAX_FILE_SIZE,
-	SUPPORTED_EXTENSIONS,
 } from '../utils/constants';
+import { isSupportedFile } from '../utils/files';
+import { siblingMdPath } from '../utils/paths';
+import { baseName } from '../utils/format';
 import { t } from '../i18n/helpers';
-import { ProgressModal } from '../ui/ProgressModal';
+import { ConversionSession } from '../ui/ConversionSession';
+import { FilePickerModal } from '../ui/FilePickerModal';
 import { promptConflict } from '../ui/ConflictModal';
+import { showNotice } from '../ui/notices';
 import { Logger } from '../utils/logger';
 
 const log = new Logger('convertFile');
 
-/**
- * True if this file's extension is in the MinerU supported set. Case-insensitive.
- */
-export function isSupportedFile(file: TAbstractFile): file is TFile {
-	if (!(file instanceof TFile)) return false;
-	const ext = file.extension.toLowerCase();
-	return SUPPORTED_EXTENSIONS.has(ext);
-}
+export { isSupportedFile, siblingMdPath };
 
 /**
- * Returns the sibling .md path for a given TFile, e.g. "notes/foo.pdf" -> "notes/foo.md".
- */
-export function siblingMdPath(file: TFile): string {
-	return file.path.replace(/\.[^./\\]+$/, '') + '.md';
-}
-
-/**
- * Register the right-click menu item on supported files + the same action as
- * a command palette entry.
+ * Register the right-click menu item on supported files and the two command
+ * palette entries:
+ *   1. 「转换当前文件为 Markdown」— only shown when the active file is supported.
+ *   2. 「转换文件为 Markdown…」— always available; opens a file picker so the
+ *      plugin is reachable while writing a note, without a right-click target.
  */
 export function registerConvertFileCommand(plugin: MinerUConverterPlugin): void {
 	// 1. File menu (right-click in file explorer / tabs)
@@ -51,13 +45,11 @@ export function registerConvertFileCommand(plugin: MinerUConverterPlugin): void 
 		),
 	);
 
-	// 2. Command palette — same action, but the user must have a file open
-	//    (we resolve the active file from any leaf).
+	// 2. Command palette — current file (only when it is a supported file).
 	plugin.addCommand({
 		id: COMMAND_ID_CONVERT_FILE,
 		name: t('cmdConvertFile'),
 		checkCallback: (checking: boolean) => {
-			// Find any TFile in any leaf that we can convert.
 			const file = findActiveSupportedFile(plugin);
 			if (!file) return false;
 			if (!checking) {
@@ -66,6 +58,26 @@ export function registerConvertFileCommand(plugin: MinerUConverterPlugin): void 
 			return true;
 		},
 	});
+
+	// 3. Command palette — always available file picker.
+	plugin.addCommand({
+		id: COMMAND_ID_CONVERT_FILE_PICKER,
+		name: t('cmdConvertFilePicker'),
+		callback: () => {
+			openFilePicker(plugin);
+		},
+	});
+}
+
+/** Open the vault-wide file picker and convert whichever file is chosen. */
+export function openFilePicker(plugin: MinerUConverterPlugin): void {
+	const files = plugin.app.vault
+		.getFiles()
+		.filter(isSupportedFile)
+		.sort((a, b) => a.path.localeCompare(b.path));
+	new FilePickerModal(plugin.app, files, (file) => {
+		void runConvert(plugin, file);
+	}).open();
 }
 
 /**
@@ -92,21 +104,43 @@ function findActiveSupportedFile(
 
 /**
  * The actual conversion flow: token check -> optional conflict prompt ->
- * progress modal.
+ * conversion session (progress modal + background notifications).
  */
-async function runConvert(
+export async function runConvert(
 	plugin: MinerUConverterPlugin,
 	file: TFile,
 ): Promise<void> {
 	if (!plugin.settings.apiToken) {
-		new Notice(t('noApiToken'), 8000);
+		showNotice(t('noApiToken'), {
+			tone: 'error',
+			icon: 'circle-alert',
+			timeout: 0,
+			actions: [
+				{
+					label: t('openSettings'),
+					cta: true,
+					onClick: (notice) => {
+						notice.hide();
+						plugin.openSettings();
+					},
+				},
+				{
+					label: t('noticeDismiss'),
+					onClick: (notice) => notice.hide(),
+				},
+			],
+		});
 		return;
 	}
 
 	// One conversion per file at a time: a second concurrent run would upload
 	// twice, spend quota twice, and silently overwrite the first result.
 	if (plugin.inFlight.has(file.path)) {
-		new Notice(t('alreadyConverting')(file.name), 4000);
+		showNotice(t('alreadyConverting')(file.name), {
+			tone: 'error',
+			icon: 'circle-alert',
+			timeout: 4000,
+		});
 		return;
 	}
 	plugin.inFlight.add(file.path);
@@ -114,16 +148,24 @@ async function runConvert(
 	try {
 		// The file may have been deleted or moved between the menu click and here.
 		if (!(plugin.app.vault.getAbstractFileByPath(file.path) instanceof TFile)) {
-			new Notice(t('fileNotFound'), 6000);
+			showNotice(t('fileNotFound'), {
+				tone: 'error',
+				icon: 'circle-alert',
+				timeout: 6000,
+			});
 			return;
 		}
 
 		// MinerU refuses anything over 200 MB. Say so locally instead of uploading
 		// a huge file and getting a generic server error back.
 		if (file.stat.size > MAX_FILE_SIZE) {
-			new Notice(
+			showNotice(
 				t('fileTooLarge')((file.stat.size / (1024 * 1024)).toFixed(1)),
-				8000,
+				{
+					tone: 'error',
+					icon: 'circle-alert',
+					timeout: 8000,
+				},
 			);
 			return;
 		}
@@ -140,18 +182,42 @@ async function runConvert(
 				return;
 			}
 			if (choice === 'skip') {
-				new Notice(t('conflictSkipped')(mdPath), 4000);
+				showNotice(t('conflictSkipped')(mdPath), {
+					tone: 'info',
+					icon: 'info',
+					timeout: 0,
+					actions: [
+						{
+							label: t('noticeOpenFile')(baseName(mdPath)),
+							cta: true,
+							onClick: (notice) => {
+								notice.hide();
+								openExistingMd(plugin, mdPath);
+							},
+						},
+						{
+							label: t('noticeDismiss'),
+							onClick: (notice) => notice.hide(),
+						},
+					],
+				});
 				return;
 			}
 			// choice === 'overwrite' → continue
 		}
 
-		// Open progress modal; it handles the actual work + file writing.
+		// Start the conversion session; it owns the progress modal and releases
+		// the inFlight lock on any terminal state.
 		handedOff = true;
-		new ProgressModal(plugin.app, file, plugin.settings, () => {
-			plugin.inFlight.delete(file.path);
-		}).open();
+		new ConversionSession(plugin, file).start();
 	} finally {
 		if (!handedOff) plugin.inFlight.delete(file.path);
+	}
+}
+
+function openExistingMd(plugin: MinerUConverterPlugin, mdPath: string): void {
+	const file = plugin.app.vault.getAbstractFileByPath(mdPath);
+	if (file instanceof TFile) {
+		void plugin.app.workspace.getLeaf().openFile(file);
 	}
 }
