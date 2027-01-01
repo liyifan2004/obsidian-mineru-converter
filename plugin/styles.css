@@ -229,6 +229,7 @@ body:not(.is-mobile) .workspace-split.mod-primary-split .workspace-sidedock-vaul
 	.mineru-settings-group .setting-item .setting-item-control select {
 		width: 100%;
 		max-width: 100%;
+		text-align: start;
 	}
 }
 
