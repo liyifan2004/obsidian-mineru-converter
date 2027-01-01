@@ -13,7 +13,7 @@ Obsidian **1.13.0 or later**.
 
 ## Quick start
 
-1. Apply for a MinerU API token at <https://mineru.net/apiManage/apiManage> (free tier available).
+1. Apply for a MinerU API token at <https://mineru.net/apiManage/token> (free tier available).
 2. In Obsidian → **Settings → Community plugins → MinerU Converter**, paste the token. Click **Test connection**.
 3. Right-click any PDF / Word / PPT / Excel / image → **Convert to Markdown via MinerU**.
 4. A `.md` file appears next to the original.

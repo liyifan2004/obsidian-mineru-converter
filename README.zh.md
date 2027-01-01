@@ -13,7 +13,7 @@ Obsidian **1.13.0 或更高版本**。
 
 ## 快速上手
 
-1. 在 <https://mineru.net/apiManage/apiManage> 申请 MinerU API token（有免费额度）。
+1. 在 <https://mineru.net/apiManage/token> 申请 MinerU API token（有免费额度）。
 2. 在 Obsidian → **设置 → 第三方插件 → MinerU Converter** 中粘贴 token，点 **Test connection** 验证。
 3. 在文件列表中右键任意 PDF / Word / PPT / Excel / 图片 → **Convert to Markdown via MinerU**。
 4. 转换出的 `.md` 文件会出现在原文件旁边。
